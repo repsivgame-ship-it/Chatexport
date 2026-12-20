@@ -1,0 +1,16 @@
+{
+  "name": "chatexport",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node backend/server.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {"node": ">=20"},
+  "dependencies": {
+    "playwright": "1.55.0",
+    "docx": "9.6.1",
+    "jszip": "3.10.1"
+  }
+}
