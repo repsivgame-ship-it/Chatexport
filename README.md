@@ -1,55 +1,31 @@
-# ChatExport
+# ChatExport – GitHub-only
 
-Öffentliche KI-Freigabelinks als PDF, TXT, HTML, Markdown, DOCX, JSON, CSV oder ZIP herunterladen. Eine statische GitHub-Pages-Webseite und ein separates Node.js-/Playwright-Backend. Es wird keine KI-API und kein Konto auf der Export-Webseite benötigt.
+Öffentliche KI-Gespräche als PDF, TXT, HTML, Markdown, DOCX, JSON, CSV oder ZIP. GitHub Pages hostet die App. Kein dritter Hosting-Dienst, kein API-Schlüssel, kein öffentlicher Exportserver.
 
-## Veröffentlichen
+## Webseite
 
-1. Erstelle ein **öffentliches** GitHub-Repository, z. B. `chatexport`. Lade den Inhalt dieses Ordners in den Hauptbranch hoch (nicht den übergeordneten ZIP-Ordner).
-2. Stelle unter Settings → Pages → Build and deployment → Deploy from a branch den Branch `main` und den Ordner `/docs` ein.
-3. Stelle das Backend auf einem Docker-fähigen Webservice bereit. Beispiel: In Render einen neuen Web Service aus dem GitHub-Repository erstellen, Runtime **Docker**, Dockerfile im Repository-Stamm. Alternativ die enthaltene `render.yaml` als Blueprint verwenden, falls das angebotene Hosting und der Plan verfügbar sind. Der Port kommt aus `PORT`, der Healthcheck ist `/api/health`. Für Chromium kann mehr als 512 MB RAM erforderlich sein; ein kostenloser Tarif ist nicht garantiert und kann sich ändern.
-4. Kopiere die öffentliche HTTPS-Adresse des Backend-Diensts in `docs/config.js`: `window.CHATEXPORT_API = "https://DEIN-BACKEND";`. Committen und warten, bis Pages die Änderung veröffentlicht hat.
-5. Öffne deine Pages-URL. Die App ist jetzt öffentlich nutzbar. Unter „API & Verbindung“ kann man während der Einrichtung auch manuell ein Backend setzen. Das speichert die Adresse nur im eigenen Browser, nicht für andere Besucher.
+[ChatExport öffnen](https://repsivgame-ship-it.github.io/Chatexport/)
 
-GitHub Pages kann nur die Oberfläche hosten. Das Backend ist **zwingend** erforderlich, weil der Browser-Abruf serverseitig durchgeführt werden muss. Die App läuft ohne eingebettete API-Schlüssel. Mit einem lokalen Backend oder demselben Docker-Dienst funktioniert die Web-App auch ohne GitHub Pages.
+Link eingeben und Chat öffnen. Falls der Anbieter CORS-Zugriff gestattet und Nachrichten im statischen HTML ausliefert, kann „Direktabruf versuchen“ sie importieren; die Vollständigkeit muss beim statischen Abruf manuell geprüft werden. JavaScript der fremden Seite kann GitHub Pages nicht ausführen.
 
-## API
+Für einen bereits geöffneten **öffentlichen Freigabelink** kannst du das Browser-Lesezeichen erstellen und auf der Chatseite ausführen. Das Lesezeichen scrollt, wartet auf mehrere stabile Nachrichtenzustände, meldet Fehler und lädt ein JSON herunter. Es sendet keine Chatdaten an einen Server. Das JSON auf der GitHub-Seite importieren, Format(e) wählen. Alternativ Text kopieren oder TXT/Markdown importieren. Lesezeichen funktionieren nicht in allen Mobilbrowsern oder bei allen Layouts. Keine Garantie, dass sämtliche Nachrichten freigegeben oder erkannt werden. Die Exporte aus der Webseite sind überwiegend textbasiert, PDF ist bildbasiert (nicht durchsuchbar), DOCX enthält Text. Alle Formate können lokal ohne weitere Server generiert werden. ZIP wird unkomprimiert erstellt.
 
-`GET /api/health` meldet Status und unterstützte Formate.
+## Automatischer Browser-Abruf per lokaler CLI
 
-`POST /api/export`:
-```json
-{"url":"https://chatgpt.com/share/DEIN-LINK","format":"pdf"}
-```
-Erfolg: HTTP 200 und binäre Exportdatei inklusive `Content-Disposition`, `X-Message-Count`, `X-Chat-Provider`, `X-Verification`. Fehler: JSON mit `error.code` und `error.message`. Beispiel für CLI/Agenten:
+Wer einen Link automatisch abrufen möchte, kann das Open-Source-Tool auf dem eigenen Gerät mit installiertem Node.js und Chromium starten.
 
 ```bash
-curl --fail-with-body --max-time 160 -X POST https://DEIN-BACKEND/api/export \
-  -H 'Content-Type: application/json' \
-  -d '{"url":"https://chatgpt.com/share/DEIN-LINK","format":"pdf"}' \
-  --output chat.pdf
-```
-
-Formate: `pdf`, `txt`, `html`, `md`, `docx`, `json`, `csv`, `zip`. Ohne Format wird PDF gewählt. ZIP erzeugt alle Formate, oder nur eine Auswahl:
-```json
-{"url":"https://chatgpt.com/share/DEIN-LINK","format":"zip","formats":["pdf","txt","md"]}
-```
-Die Webseite akzeptiert auch `?url=URL-kodierter-Freigabelink` als vorausgefülltes Eingabefeld (kein automatischer Start).
-
-## Lokaler Start
-
-Node.js 20 oder neuer:
-```bash
+git clone https://github.com/repsivgame-ship-it/Chatexport.git
+cd Chatexport
 npm install
-npx playwright install --with-deps chromium
-npm start
+npx playwright install chromium
+npm run export -- "https://chatgpt.com/share/DEIN-LINK" pdf
 ```
-Öffne http://localhost:8787. Optional: `CHROMIUM_PATH=/usr/bin/chromium npm start` bei bereits installiertem Chromium. Tests mit `npm test`.
 
-## Ladeprüfung und Grenzen
+Unter Linux ggf. `npx playwright install --with-deps chromium` verwenden. Optional: `CHROMIUM_PATH=/usr/bin/chromium`. Formate: pdf, txt, html, md, docx, json, csv, zip. Dateiname optional als drittes Argument. Der Browser-Abruf prüft SSL-Freigabelinks, sichtbare Rollen, Scrollen und stabile DOM-Zustände, versucht temporäre Fehler einmal erneut und meldet unerkannte Nachrichten sowie Timeouts. Die Anbieteradapter sind experimentell; Seitenänderungen, CORS und Zugriffsschutz können Fehlschläge verursachen. Die lokale CLI kann im Unterschied zum statischen Direktabruf HTML-Formatierung und browsergerendertes PDF ausgeben. Nicht unterstützte Bilder, Anhänge oder virtualisierte Chats können fehlen oder einen Fehler verursachen.
 
-* Der Dienst validiert die HTTPS-Freigabeadresse mit einer Plattform-/Pfad-Allowlist und beschränkt Browser-Netzwerkzugriffe auf geeignete Domains. Keine privaten Chats, Sitzungscookies, Login oder Umgehung von Zugriffssperren. Der Dienst verarbeitet nur öffentliche, rechtmäßig freigegebene Inhalte.
-* Er wartet auf Nutzer- und KI-Nachrichten, scrollt die Seite und wartet auf mehrere unveränderte DOM-Zustände am Ende. Verschwindende Nachrichten führen zu einem Fehler statt einer möglicherweise unvollständigen Datei. Bei vorübergehenden Fehlern wird einmal neu versucht.
-* ChatGPT, Claude, Gemini, Grok, Perplexity, Copilot und DeepSeek haben unterschiedliche Adapter. Die aktuellen CSS-Selektoren sind **Beta** und können sich ändern; einzelne Provider können den Zugriff blockieren. Insbesondere die nicht mit echten Links verifizierten Adapter sind experimentell. Kurzlinks, Anmeldelinks und private Chats werden abgelehnt.
-* Kein Verfahren kann garantieren, dass die Plattform sämtliche Originalnachrichten offenlegt. `stable-dom-heuristic` ist keine garantierte Vollständigkeitsprüfung. Bei nicht erkannten Rollen, Lade-Timeouts, HTTP-Fehlern und auffälligen Änderungen meldet die API Fehler.
-* HTML und PDF erhalten unterstützte Grundformatierungen (Code, Tabellen, Links, Überschriften); Markdown wird aus der Seite abgeleitet. TXT, DOCX und CSV sind vorwiegend Text. Bilder/Anhänge werden nicht heruntergeladen, eingebettet oder per OCR gelesen; Bilder bleiben, soweit erkannt, als Platzhalter. Mathematische Formeln können von der Darstellung abweichen. Mehrteilige oder virtuelle Chats können fehlschlagen.
-* Standardmäßig maximal ein paralleler Export, acht Starts pro Minute global, 3 MB Nachrichten-Daten, 30 MB Ausgabedatei. Variablen: `MAX_CONCURRENT`, `MAX_PER_MINUTE`, `ALLOWED_ORIGIN` (standardmäßig `*` für öffentliche Nutzung). Für hohe Last weitere Infrastruktur, Ressourcenlimits und Missbrauchsschutz einrichten. Keine dauerhafte Ablage von Exportdateien oder Roh-Chats im Dienst; eigene Hosting-/Proxy-Protokollierung separat prüfen. Links an einen Exportdienst weitergeben betrifft auch die Privatsphäre – nur erlaubte öffentliche Chats eingeben.
+Optional kann der bisherige Exportserver ausschließlich lokal mit `npm start` gestartet werden, um eine REST-API unter localhost:8787/api/export zu erhalten. Er ist nicht für einen öffentlichen Deployment-Zwang erforderlich. GitHub Actions ist kein öffentliches Backend für eine unbegrenzt nutzbare allgemeine Web-App; eine rein über GitHub Pages angebotene anonyme serverseitige Browserausführung ist technisch nicht möglich.
+
+## Tests
+
+`npm test` startet die Exporttests. Für Umgebungen ohne Chromium: `SKIP_BROWSER_TESTS=1 npm test`.

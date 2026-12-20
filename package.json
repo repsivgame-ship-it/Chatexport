@@ -5,9 +5,12 @@
   "type": "module",
   "scripts": {
     "start": "node backend/server.mjs",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "export": "node backend/cli.mjs"
   },
-  "engines": {"node": ">=20"},
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
     "playwright": "1.55.0",
     "docx": "9.6.1",

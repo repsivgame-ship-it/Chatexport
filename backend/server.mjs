@@ -54,7 +54,7 @@ const server=http.createServer(async(req,res)=>{
     return;
   }
   if(req.method==='GET'){
-    const files={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/styles.css':'styles.css','/config.js':'config.js'};
+    const files={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/styles.css':'styles.css','/capture.js':'capture.js','/export-local.js':'export-local.js'};
     const file=files[u.pathname];
     if(file){try{const data=await fs.readFile(path.join(root,file));res.writeHead(200,{'Content-Type':file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.css')?'text/css; charset=utf-8':'application/javascript; charset=utf-8','Cache-Control':'no-cache'});return res.end(data);}catch{}}
   }

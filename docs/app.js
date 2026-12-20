@@ -1,85 +1,72 @@
-'use strict';
+import {identify,bookmarklet,rules} from './capture.js';
+import {exportFiles} from './export-local.js';
 const $=id=>document.getElementById(id);
 const formatList=[['pdf','PDF','Druck & Archiv'],['txt','TXT','Klartext'],['html','HTML','Offline-Webseite'],['md','Markdown','Strukturierter Text'],['docx','Word','Bearbeitbares DOCX'],['json','JSON','Strukturierte Daten'],['csv','CSV','Tabellen & Analyse']];
-const hostNames={'chatgpt.com':'ChatGPT','chat.openai.com':'ChatGPT','claude.ai':'Claude','gemini.google.com':'Gemini','grok.com':'Grok','www.grok.com':'Grok','www.perplexity.ai':'Perplexity','perplexity.ai':'Perplexity','copilot.microsoft.com':'Copilot','chat.deepseek.com':'DeepSeek'};
-let endpoint='';
-try{endpoint=localStorage.getItem('chatexport.backend')||window.CHATEXPORT_API||'';}catch{endpoint=window.CHATEXPORT_API||'';}
-if(!endpoint&&!location.hostname.endsWith('.github.io')&&location.protocol!=='file:')endpoint=location.origin;
-function safeEndpoint(raw){
-  const u=new URL(raw);
-  if(u.username||u.password||u.search||u.hash||u.pathname!=='/'||!(u.protocol==='https:'||u.protocol==='http:'&&['localhost','127.0.0.1'].includes(u.hostname)))throw Error('Bitte eine HTTPS-Backend-Adresse ohne Pfad eingeben.');
-  return u.origin;
-}
-function selected(){return [...document.querySelectorAll('#formats input:checked')].map(e=>e.value);}
-function updateForm(){
-  const count=selected().length;
-  $('toggleAll').textContent=count===formatList.length?'Auswahl leeren':'Alle wählen';
-  $('submitText').textContent=count>1?'ZIP exportieren ('+count+' Formate)':'Chat exportieren';
-}
+let imported=null;
+const selected=()=>[...document.querySelectorAll('#formats input:checked')].map(e=>e.value);
+function updateForm(){const n=selected().length;$('toggleAll').textContent=n===formatList.length?'Auswahl leeren':'Alle wählen';$('submitText').textContent=n>1?'ZIP exportieren ('+n+' Formate)':'Chat exportieren';}
 for(const [id,title,sub] of formatList){
   const label=document.createElement('label');label.className='format';
-  const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.value=id;checkbox.checked=id==='pdf';
-  checkbox.addEventListener('change',updateForm);
-  const strong=document.createElement('strong');strong.textContent=title;
-  const small=document.createElement('small');small.textContent=sub;
-  label.append(checkbox,strong,small);$('formats').append(label);
+  const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.value=id;checkbox.checked=id==='pdf';checkbox.addEventListener('change',updateForm);
+  const strong=document.createElement('strong');strong.textContent=title;const small=document.createElement('small');small.textContent=sub;label.append(checkbox,strong,small);$('formats').append(label);
 }
 $('toggleAll').addEventListener('click',()=>{const all=selected().length===formatList.length;document.querySelectorAll('#formats input').forEach(e=>e.checked=!all);updateForm();});
-$('url').addEventListener('input',()=>{
-  let provider='';
-  try{provider=hostNames[new URL($('url').value.trim()).hostname]||'';}catch{}
-  $('provider').textContent=provider;$('provider').hidden=!provider;
-});
-function showStatus(text,type=''){
-  $('status').hidden=false;$('status').className='status '+type;$('status').textContent=text;
+function status(text,type=''){$('status').hidden=false;$('status').className='status '+type;$('status').textContent=text;}
+function normalize(value){
+  if(!value||!Array.isArray(value.messages)||!value.messages.length)throw Error('Keine Nachrichten im JSON gefunden.');
+  const messages=value.messages.map(m=>{if(typeof m.text!=='string')throw Error('Ungültige Chatnachricht.');return {role:['user','assistant'].includes(m.role)?m.role:'chat',text:m.text,...(typeof m.markdown==='string'?{markdown:m.markdown}:{})};}).filter(m=>m.text.trim());
+  if(!messages.length)throw Error('Der Chat ist leer.');
+  const data={schemaVersion:1,title:String(value.title||'KI-Chat').slice(0,200),provider:String(value.provider||'Import').slice(0,50),source:typeof value.source==='string'?value.source.slice(0,2000):'',exportedAt:new Date().toISOString(),verification:String(value.verification||'manual-import'),messageCount:messages.length,messages};
+  if(JSON.stringify(data).length>3_000_000)throw Error('Der Chat überschreitet das Limit von 3 MB.');
+  return data;
 }
-function setExample(){
-  const target=(endpoint||'https://dein-backend.example')+'/api/export';
-  $('apiExample').textContent='curl -X POST '+target+' \\\n  -H "Content-Type: application/json" \\\n  -d \'{"url":"https://chatgpt.com/share/DEIN-LINK","format":"pdf"}\' \\\n  --output chat.pdf';
+function parse(text){
+  if(text.length>3_000_000)throw Error('Datei ist zu groß.');
+  if(!text.trim())throw Error('Bitte zuerst einen Chat importieren.');
+  if(text.trim().startsWith('{')){
+    try{const o=JSON.parse(text);if(o.messages)return normalize(o);}catch(e){if(e instanceof SyntaxError){}else throw e;}
+  }
+  const segments=text.split(/\n(?=(?:Nutzer|User|Mensch|You|KI|Assistant|Assistent|ChatGPT|Claude|Gemini|Grok):?\s*(?:\n|$))/i);
+  const messages=segments.map(s=>{const match=s.match(/^(Nutzer|User|Mensch|You|KI|Assistant|Assistent|ChatGPT|Claude|Gemini|Grok):?\s*\n/i);return {role:match?/^(Nutzer|User|Mensch|You)$/i.test(match[1])?'user':'assistant':'chat',text:match?s.slice(match[0].length).trim():s.trim()};});
+  return normalize({title:'KI-Chat',source:'',messages});
 }
-async function check(){
-  if(!endpoint){$('connection').textContent='Noch kein Backend konfiguriert.';return;}
-  $('connection').textContent='Verbindung wird geprüft …';
+function importData(data){imported=data;$('content').value=data.messages.map(m=>(m.role==='user'?'Nutzer\n':m.role==='assistant'?'KI\n':'')+m.text).join('\n\n');$('importInfo').textContent=data.messageCount+' Nachrichten · '+data.provider+' · '+(data.verification==='stable-dom-heuristic'?'Ladeprüfung durchgeführt':'Vollständigkeit selbst prüfen');}
+$('content').addEventListener('input',()=>{imported=null;try{const data=parse($('content').value);$('importInfo').textContent=data.messageCount+' Textabschnitte erkannt · Vollständigkeit selbst prüfen';}catch{$('importInfo').textContent='Noch kein Chat importiert.';}});
+$('clear').addEventListener('click',()=>{imported=null;$('content').value='';$('file').value='';$('importInfo').textContent='Noch kein Chat importiert.';$('status').hidden=true;});
+$('file').addEventListener('change',async()=>{try{const file=$('file').files[0];if(!file)return;if(file.size>3_000_000)throw Error('Datei ist zu groß.');importData(parse(await file.text()));status('Datei erfolgreich importiert.','success');}catch(e){status(e.message,'error');}});
+$('url').addEventListener('input',()=>{try{const {rule}=identify($('url').value.trim());$('provider').textContent=rule.name;$('provider').hidden=false;}catch{$('provider').hidden=true;}});
+$('openChat').addEventListener('click',()=>{try{const {url}=identify($('url').value.trim());window.open(url,'_blank','noopener,noreferrer');}catch(e){status(e.message,'error');}});
+$('bookmark').href=bookmarklet;
+$('copyBookmark').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(bookmarklet);status('Lesezeichen-Code kopiert. Speichere ihn als URL eines neuen Lesezeichens.','success');}catch{status('Kopieren nicht möglich. Ziehe das Lesezeichen in die Browser-Lesezeichenleiste.','error');}});
+$('direct').addEventListener('click',async()=>{
+  let source;
+  try{source=identify($('url').value.trim());}catch(e){status(e.message,'error');return;}
+  $('direct').disabled=true;status('Öffentliche HTML-Seite wird direkt abgerufen …','loading');
   try{
-    const r=await fetch(endpoint+'/api/health',{signal:AbortSignal.timeout(20000),cache:'no-store'});
-    if(!r.ok||!(await r.json()).ok)throw Error();
-    $('connection').textContent='Backend erreichbar.';
-  }catch{$('connection').textContent='Backend nicht erreichbar. Es könnte noch starten oder die Adresse ist falsch.';}
-}
-$('endpoint').value=endpoint;setExample();updateForm();
-$('saveEndpoint').addEventListener('click',()=>{
-  try{endpoint=safeEndpoint($('endpoint').value.trim());try{localStorage.setItem('chatexport.backend',endpoint);}catch{}setExample();check();}
-  catch(e){$('connection').textContent=e.message;}
-});
-$('copyApi').addEventListener('click',async()=>{
-  try{await navigator.clipboard.writeText($('apiExample').textContent);$('copyApi').textContent='Kopiert';}catch{$('copyApi').textContent='Bitte Beispiel manuell kopieren';}
+    const response=await fetch(source.url,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(20000)});
+    if(!response.ok)throw Error('Anbieter meldet HTTP '+response.status());
+    const html=await response.text();if(html.length>8_000_000)throw Error('Seite ist zu groß.');
+    const doc=new DOMParser().parseFromString(html,'text/html'),nodes=[];
+    for(const [role,selectors] of [['user',source.rule.user],['assistant',source.rule.assistant]])for(const selector of selectors){
+      const matches=[...doc.querySelectorAll(selector)].filter(n=>n.textContent.trim());
+      if(matches.length){for(const n of matches.filter(n=>!matches.some(m=>m!==n&&m.contains(n))))nodes.push({role,n});break;}
+    }
+    nodes.sort((a,b)=>a.n.compareDocumentPosition(b.n)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1);
+    const messages=nodes.map(({role,n})=>{n.querySelectorAll('button,script,style,svg,[aria-hidden="true"]').forEach(x=>x.remove());return {role,text:n.textContent.trim()};});
+    if(!messages.some(m=>m.role==='user')||!messages.some(m=>m.role==='assistant'))throw Error('Keine vollständig erkennbaren Nachrichten im statischen HTML. Die Website benötigt wahrscheinlich JavaScript.');
+    importData(normalize({title:doc.title,provider:source.rule.name,source:source.url,messages,verification:'static-html-unverified'}));
+    status('Statische Nachrichten importiert. Vollständigkeit nicht bestätigt – bitte mit dem geöffneten Chat vergleichen.','success');
+  }catch(e){status((e instanceof TypeError?'Direktabruf vom Anbieter/Browserschutz blockiert (CORS).':e.message)+'\nÖffne den Chat und nutze das Lesezeichen oder kopiere den geladenen Text.','error');}
+  finally{$('direct').disabled=false;}
 });
 $('exportForm').addEventListener('submit',async e=>{
-  e.preventDefault();
-  const picks=selected();
-  if(!picks.length){showStatus('Bitte mindestens ein Dateiformat auswählen.','error');return;}
-  if(!endpoint){$('api').open=true;showStatus('Der Exportserver ist noch nicht verbunden. Trage unter „API & Verbindung“ eine Backend-Adresse ein.','error');return;}
-  try{endpoint=safeEndpoint(endpoint);}catch(err){showStatus(err.message,'error');return;}
-  const format=picks.length===1?picks[0]:'zip';
-  const request={url:$('url').value.trim(),format,...(format==='zip'?{formats:picks}:{})};
-  showStatus('Chat wird abgerufen und auf nachgeladene Nachrichten geprüft. Das kann etwa ein bis zwei Minuten dauern.','loading');
-  $('submit').disabled=true;
-  const start=Date.now();
-  const interval=setInterval(()=>showStatus('Chat wird abgerufen und geprüft … '+Math.floor((Date.now()-start)/1000)+' s\nBei einem kalten Backend-Start kann es länger dauern.','loading'),1000);
+  e.preventDefault();$('submit').disabled=true;status('Datei wird lokal erstellt …','loading');
   try{
-    const response=await fetch(endpoint+'/api/export',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(request),signal:AbortSignal.timeout(160000),cache:'no-store'});
-    if(!response.ok){
-      let detail;try{detail=(await response.json()).error;}catch{}
-      throw Error(detail?.message ? detail.message+(detail.code?' ['+detail.code+']':'') : 'HTTP '+response.status());
-    }
-    const data=await response.blob();
-    if(!data.size||data.type.includes('text/html')&&format!=='html'&&format!=='zip')throw Error('Der Server hat keine gültige Exportdatei zurückgegeben.');
-    const filename=response.headers.get('Content-Disposition')?.match(/filename="([\w.-]+)"/)?.[1]||'chat.'+format;
-    const url=URL.createObjectURL(data);const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),20000);
-    showStatus('Export fertig. '+(response.headers.get('X-Message-Count')||'')+' Nachrichten erkannt.\n'+filename+' · '+Math.max(1,Math.round(data.size/1024))+' KB\nDie Ladeprüfung ist eine Heuristik, keine Vollständigkeitsgarantie.','success');
-  }catch(err){
-    showStatus(err.name==='TimeoutError'?'Zeitlimit überschritten. Prüfe den Link und versuche es erneut.':err instanceof TypeError?'Verbindung zum Backend fehlgeschlagen. Prüfe die Adresse oder versuche es später erneut.':err.message,'error');
-  }finally{clearInterval(interval);$('submit').disabled=false;}
+    const data=imported||parse($('content').value);
+    const {blob,filename}=await exportFiles(data,selected());
+    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),20000);
+    status('Export fertig · '+data.messageCount+' Abschnitte · '+filename+' · '+Math.max(1,Math.round(blob.size/1024))+' KB','success');
+  }catch(err){status(err.message,'error');}finally{$('submit').disabled=false;}
 });
-const params=new URLSearchParams(location.search);
-if(params.has('url')){$('url').value=params.get('url');$('url').dispatchEvent(new Event('input'));}
+const params=new URLSearchParams(location.search);if(params.has('url')){$('url').value=params.get('url');$('url').dispatchEvent(new Event('input'));}
+updateForm();

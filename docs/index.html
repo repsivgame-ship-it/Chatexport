@@ -3,29 +3,34 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Öffentliche KI-Gespräche als PDF, Text, Markdown und weitere Formate exportieren.">
+  <meta name="description" content="KI-Gespräche lokal als PDF, Text, Markdown und weitere Formate exportieren.">
   <meta name="referrer" content="no-referrer">
   <title>ChatExport – KI-Chats exportieren</title>
   <link rel="stylesheet" href="styles.css">
-  <script defer src="config.js"></script>
-  <script defer src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </head>
 <body>
   <header class="top">
     <a class="brand" href="./" aria-label="ChatExport Startseite"><span class="logo">↳</span>ChatExport</a>
-    <a href="#api" class="nav">API-Dokumentation <span aria-hidden="true">↗</span></a>
+    <a href="https://github.com/repsivgame-ship-it/Chatexport" class="nav">GitHub ↗</a>
   </header>
   <main>
     <section class="intro">
       <h1>Deine KI-Chats.<br><span>Dein Dateiformat.</span></h1>
-      <p>Öffentliche Freigabelinks in lesbare Dokumente verwandeln. Ohne Konto, direkt im Browser.</p>
+      <p>Konvertiere exportierte KI-Gespräche direkt im Browser. Ohne Server, Anmeldung oder Weitergabe deiner Chatdaten.</p>
     </section>
     <section class="workspace" aria-label="Chat exportieren">
       <form id="exportForm" class="panel">
-        <div class="section-head"><h2>Chatlink</h2><span id="provider" class="provider" hidden></span></div>
-        <label for="url" class="sr-only">Öffentlicher KI-Freigabelink</label>
-        <div class="url-wrap"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 13.5a4 4 0 0 0 6 .5l4-4a4 4 0 0 0-5.7-5.7l-2 2M14 10.5a4 4 0 0 0-6-.5l-4 4a4 4 0 1 0 5.7 5.7l2-2" stroke-linecap="round"/></svg><input id="url" type="url" placeholder="https://chatgpt.com/share/…" required autocomplete="off" spellcheck="false"></div>
-        <p class="hint">Nur öffentlich geteilte Chats. Keine Login-Daten eingeben.</p>
+        <div class="section-head"><h2>Chat hinzufügen</h2><span id="provider" class="provider" hidden></span></div>
+        <div class="url-wrap"><input id="url" type="url" placeholder="https://chatgpt.com/share/…" autocomplete="off" spellcheck="false" aria-label="Öffentlicher Chatlink"></div>
+        <div class="action-row"><button type="button" class="secondary" id="openChat">Chat öffnen ↗</button><button type="button" class="link-button" id="direct">Direktabruf versuchen</button></div>
+        <p class="hint">GitHub Pages kann fremde Seiten nicht selbst laden, wenn der Anbieter den Browserzugriff blockiert.</p>
+        <div class="import-block">
+          <label for="content">Chattext oder ChatExport-JSON</label>
+          <textarea id="content" rows="5" placeholder="Kopierten Chat hier einfügen …"></textarea>
+          <div class="action-row"><label class="secondary file-label">Datei importieren<input id="file" type="file" accept=".json,.txt,.md,text/plain,application/json" hidden></label><button type="button" class="link-button" id="clear">Leeren</button></div>
+          <p class="hint" id="importInfo" aria-live="polite">Noch kein Chat importiert.</p>
+        </div>
         <div class="section-head formats-head"><h2>Dateiformate</h2><button type="button" class="link-button" id="toggleAll">Alle wählen</button></div>
         <div id="formats" class="formats"></div>
         <button id="submit" class="primary" type="submit"><span id="submitText">Chat exportieren</span><span aria-hidden="true">↓</span></button>
@@ -33,25 +38,24 @@
       </form>
       <aside class="side">
         <div class="mini-panel">
-          <h2>Plattformen</h2>
-          <div class="platforms"><span>ChatGPT</span><span>Claude</span><span>Gemini</span><span>Grok</span><span>Perplexity</span><span>Copilot</span><span>DeepSeek</span></div>
-          <p>Beta-Unterstützung: Je nach Seitenlayout oder Zugriffsschutz kann ein Export fehlschlagen.</p>
+          <h2>Chat automatisch erfassen</h2>
+          <p>Auf Desktop-Browsern: Speichere das Export-Lesezeichen. Öffne anschließend den öffentlichen Chat und klicke es an. Es wartet und scrollt, speichert eine JSON-Datei und meldet Ladefehler.</p>
+          <a id="bookmark" class="bookmark" href="#">ChatExport-Lesezeichen</a>
+          <button type="button" class="link-button" id="copyBookmark">Lesezeichen-Code kopieren</button>
+          <p>Ziehe das Lesezeichen in die Lesezeichenleiste oder speichere den kopierten Code als Lesezeichen-URL. Die heruntergeladene JSON-Datei hier importieren. Funktioniert nur in unterstützten Browsern und Seitenlayouts.</p>
         </div>
-        <div class="mini-panel privacy"><div class="shield">✓</div><h2>Lokaler Download</h2><p>Die Exportdatei wird an deinen Browser gesendet. Der Exportdienst speichert Chats nicht dauerhaft. Der Anbieter erhält den Abruf.</p></div>
+        <div class="mini-panel privacy"><div class="shield">✓</div><h2>Privat &amp; lokal</h2><p>Die Dateikonvertierung findet in deinem Browser statt. Keine Chatdaten werden an GitHub gesendet. Der optionale Direktabruf fragt nur die öffentliche Quellseite an.</p></div>
       </aside>
     </section>
-    <details class="settings" id="api">
-      <summary>API &amp; Verbindung</summary>
-      <div class="api-content">
-        <label for="endpoint">Backend-Adresse</label>
-        <div class="api-row"><input id="endpoint" type="url" placeholder="https://dein-backend.example"><button type="button" id="saveEndpoint">Speichern</button></div>
-        <p id="connection" class="hint" role="status">Verbindung nicht geprüft.</p>
-        <p>POST <code>/api/export</code> – JSON-Anfrage mit <code>url</code> und <code>format</code> (pdf, txt, html, md, docx, json, csv, zip). Für mehrere Formate: ZIP mit optionalem Array <code>formats</code>.</p>
-        <pre id="apiExample"></pre>
-        <button type="button" class="link-button" id="copyApi">API-Beispiel kopieren</button>
-      </div>
+    <details class="settings">
+      <summary>Automatischer Link-Abruf ohne Drittanbieter</summary>
+      <div class="api-content"><p>Das Repository enthält zusätzlich einen lokal ausführbaren Browser-Abruf. Er startet Chromium, prüft den öffentlichen Chat und erstellt die Datei automatisch. Kein Hosting-Konto nötig.</p><pre>git clone https://github.com/repsivgame-ship-it/Chatexport.git
+cd Chatexport
+npm install
+npx playwright install chromium
+npm run export -- "https://chatgpt.com/share/DEIN-LINK" pdf</pre><p>Die PDF-Datei von der Webseite ist bildbasiert. Für auswählbaren Text kann die HTML-Datei im Browser als PDF gedruckt oder die lokale CLI genutzt werden.</p></div>
     </details>
   </main>
-  <footer>ChatExport · Open-Source-Projekt · Automatische Ladeprüfung</footer>
+  <footer>ChatExport · GitHub-only · Lokale Konvertierung</footer>
 </body>
 </html>
