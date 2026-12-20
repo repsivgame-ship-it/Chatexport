@@ -64,3 +64,27 @@ test('load-check waits through a changing conversation until stable',async()=>{
   const out=await waitForConversation(page,providers[0],1000);
   assert.equal(out.messages.length,3);assert.ok(reads>=7);
 });
+test('recognizes 14 providers including canonical Gemini shortlinks',()=>{
+  const examples=[
+    ['https://chatgpt.com/share/example','ChatGPT'],['https://claude.ai/share/example','Claude'],
+    ['https://g.co/gemini/share/example','Gemini'],['https://grok.com/share/abc%3D%3D_123','Grok'],
+    ['https://x.com/i/grok/share/example','Grok'],['https://perplexity.ai/search/example','Perplexity'],
+    ['https://copilot.microsoft.com/shares/example','Copilot'],['https://chat.deepseek.com/share/example','DeepSeek'],
+    ['https://chat.qwen.ai/s/example','Qwen'],['https://chat.mistral.ai/chat/example','Mistral'],
+    ['https://kimi.com/share/example','Kimi'],['https://poe.com/s/example','Poe'],
+    ['https://chat.z.ai/s/example','Z.ai'],['https://manus.im/share/example','Manus'],
+    ['https://www.doubao.com/thread/example','Doubao']
+  ];
+  for(const [url,name] of examples)assert.equal(identify(url).provider.name,name);
+  assert.equal(identify(examples[2][0]).url,'https://gemini.google.com/share/example');
+});
+test('all provider adapters have semantic role fallback',{skip:skipBrowser},async()=>{
+  const page=await browser.newPage();
+  try{
+    await page.setContent('<section data-role="user">Frage</section><section data-role="assistant">Antwort</section>');
+    for(const provider of providers){
+      const s=await snapshot(page,provider);
+      assert.equal(s.messages.length,2,provider.name);assert.equal(s.messages[0].role,'user');assert.equal(s.messages[1].role,'assistant');
+    }
+  }finally{await page.close();}
+});

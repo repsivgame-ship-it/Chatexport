@@ -90,15 +90,19 @@ export async function snapshot(page,provider) {
 }
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const fingerprint=messages=>hash(JSON.stringify(messages.map(m=>[m.role,m.text])));
-export async function waitForConversation(page,provider,limitMs=35000){
+export async function waitForConversation(page,provider,limitMs=95000){
   const until=Date.now()+limitMs;
-  let previous='', unchanged=0, result, appeared=new Set(), previousMessages=new Set();
+  let previous='', unchanged=0, result, appeared=new Set(), previousMessages=new Set(), resetToTop=false;
   while(Date.now()<until){
     const sample=await snapshot(page,provider);
     const currentMessages=new Set(sample.messages.map(m=>hash(m.role+'\0'+m.text)));
     for(const h of currentMessages)if(previousMessages.has(h))appeared.add(h);
     previousMessages=currentMessages;
     if(sample.messages.length && JSON.stringify(sample.messages).length>3_000_000) throw new ExportError('TOO_LARGE','Der Chat überschreitet das Exportlimit.');
+    if(!resetToTop&&sample.messages.some(m=>m.role==='user')){
+      await page.evaluate(()=>{for(const e of new Set([document.scrollingElement,...document.querySelectorAll('main,[role="main"],[class*="overflow-y"],[class*="overflow-auto"]')].filter(Boolean)))e.scrollTop=0;});
+      resetToTop=true;
+    }
     const scroll=await page.evaluate(()=>{
       const all=[document.scrollingElement,...document.querySelectorAll('main, [role="main"], [class*="overflow-y"], [class*="overflow-auto"]')].filter(Boolean);
       const containers=[...new Set(all)].filter(e=>e.scrollHeight>e.clientHeight+8 && e.clientHeight>100);
@@ -130,30 +134,34 @@ export async function waitForConversation(page,provider,limitMs=35000){
 export async function scrape(input,browser){
   const {url,provider}=identify(input);
   let last;
-  for(let attempt=1;attempt<=2;attempt++){
+  for(let attempt=1;attempt<=3;attempt++){
+    console.log('Browser-Abruf: Versuch '+attempt+'/3 ('+provider.name+')');
     const ctx=await browser.newContext({locale:'de-DE',viewport:{width:1200,height:850},serviceWorkers:'block',acceptDownloads:false});
     try{
       // Do not turn this service into an arbitrary web proxy.
       await ctx.route('**/*',route=>{
         const req=route.request();
         if(!allowedResource(req.url(),provider))return route.abort();
-        if(req.isNavigationRequest() && req.frame().parentFrame()===null){
-          try{const id=identify(req.url());if(id.provider.name!==provider.name)return route.abort();}catch{return route.abort();}
+        if(req.isNavigationRequest()){
+          let top=true;try{top=req.frame().parentFrame()===null;}catch{}
+          if(top){try{const id=identify(req.url());if(id.provider.name!==provider.name)return route.abort();}catch{return route.abort();}}
         }
-        if(['media','font'].includes(req.resourceType()))return route.abort();
+        if(req.resourceType()==='media')return route.abort();
         return route.continue();
       });
       if(ctx.routeWebSocket)await ctx.routeWebSocket('**/*',ws=>ws.close());
       const page=await ctx.newPage();
-      const response=await page.goto(url,{waitUntil:'domcontentloaded',timeout:18000});
+      const response=await page.goto(url,{waitUntil:'domcontentloaded',timeout:30000});
       if(!response)throw new ExportError('NO_RESPONSE','Keine Antwort vom Anbieter.',502,true);
       if([401,403,404,410,429].includes(response.status()))throw new ExportError('SOURCE_'+response.status(),'Der Anbieter meldet HTTP '+response.status()+'. Prüfe die öffentliche Freigabe.',422);
       if(response.status()>=400)throw new ExportError('SOURCE_HTTP','Der Anbieter meldet HTTP '+response.status()+'.',502,true);
+      try{if(identify(page.url()).provider.name!==provider.name)throw Error();}catch{throw new ExportError('SOURCE_REDIRECT','Der Anbieter hat auf eine Anmeldeseite oder nicht unterstützte Seite umgeleitet.',422);}
       const result=await waitForConversation(page,provider);
       return {schemaVersion:1,provider:provider.name,title:result.title||provider.name+'-Chat',source:url,exportedAt:new Date().toISOString(),messageCount:result.messages.length,verification:'stable-dom-heuristic',messages:result.messages};
     }catch(error){
       last=error instanceof ExportError?error:new ExportError('BROWSER_ERROR','Die Quellseite konnte nicht geladen oder gelesen werden.',502,true);
-      if(!last.retryable||attempt===2)throw last;
+      console.warn(last.code+': '+last.message);
+      if(!last.retryable||attempt===3)throw last;
     }finally{await ctx.close();}
   }
   throw last;

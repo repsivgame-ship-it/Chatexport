@@ -60,6 +60,6 @@ const server=http.createServer(async(req,res)=>{
   }
   json(res,404,{ok:false,error:{code:'NOT_FOUND',message:'Endpunkt nicht gefunden.'}});
 });
-server.requestTimeout=150000;
+server.requestTimeout=420000;
 server.headersTimeout=15000;
 server.listen(port,'0.0.0.0',()=>console.log('ChatExport listening on '+port));

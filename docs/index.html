@@ -17,14 +17,14 @@
   <main>
     <section class="intro">
       <h1>Deine KI-Chats.<br><span>Dein Dateiformat.</span></h1>
-      <p>Konvertiere exportierte KI-Gespräche direkt im Browser. Ohne Server, Anmeldung oder Weitergabe deiner Chatdaten.</p>
+      <p>KI-Gespräche automatisch abrufen und exportieren – mit GitHub Actions oder lokal im Browser.</p>
     </section>
     <section class="workspace" aria-label="Chat exportieren">
       <form id="exportForm" class="panel">
         <div class="section-head"><h2>Chat hinzufügen</h2><span id="provider" class="provider" hidden></span></div>
         <div class="url-wrap"><input id="url" type="url" placeholder="https://chatgpt.com/share/…" autocomplete="off" spellcheck="false" aria-label="Öffentlicher Chatlink"></div>
-        <div class="action-row"><button type="button" class="secondary" id="openChat">Chat öffnen ↗</button><button type="button" class="link-button" id="direct">Direktabruf versuchen</button></div>
-        <p class="hint">GitHub Pages kann fremde Seiten nicht selbst laden, wenn der Anbieter den Browserzugriff blockiert.</p>
+        <div class="action-row"><button type="button" class="secondary" id="actionExport">GitHub-Abruf starten ↗</button><button type="button" class="link-button" id="openChat">Chat öffnen</button></div>
+        <p class="hint">Wähle die Formate unten und starte den Browser-Abruf. GitHub benötigt Schreibzugriff auf das Repository. Eingaben und Artefakte des öffentlichen Repositories können sichtbar sein.</p><details class="action-help"><summary>So funktioniert GitHub Actions</summary><ol><li>GitHub-Abruf starten: Der Link wird kopiert.</li><li>In GitHub „Run workflow“ öffnen, Link einfügen, Format auswählen und öffentliche Freigabe bestätigen.</li><li>Nach Abschluss unter „Artifacts“ herunterladen. Bei einem Fehler den Job öffnen.</li></ol><a class="secondary" href="https://github.com/repsivgame-ship-it/Chatexport/actions/workflows/export-chat.yml" target="_blank" rel="noopener">Exportaufträge &amp; Ergebnisse</a></details><button type="button" class="link-button" id="direct">Alternativ: Direktabruf im Browser versuchen</button>
         <div class="import-block">
           <label for="content">Chattext oder ChatExport-JSON</label>
           <textarea id="content" rows="5" placeholder="Kopierten Chat hier einfügen …"></textarea>
@@ -44,7 +44,7 @@
           <button type="button" class="link-button" id="copyBookmark">Lesezeichen-Code kopieren</button>
           <p>Ziehe das Lesezeichen in die Lesezeichenleiste oder speichere den kopierten Code als Lesezeichen-URL. Die heruntergeladene JSON-Datei hier importieren. Funktioniert nur in unterstützten Browsern und Seitenlayouts.</p>
         </div>
-        <div class="mini-panel privacy"><div class="shield">✓</div><h2>Privat &amp; lokal</h2><p>Die Dateikonvertierung findet in deinem Browser statt. Keine Chatdaten werden an GitHub gesendet. Der optionale Direktabruf fragt nur die öffentliche Quellseite an.</p></div>
+        <div class="mini-panel privacy"><div class="shield">✓</div><h2>Zwei Exportwege</h2><p>Lokaler Import: Dateien bleiben in deinem Browser. GitHub-Abruf: Nur ausdrücklich freigegebene Chats verwenden; der Export ist ein öffentliches Repository-Artefakt (1 Tag).</p></div>
       </aside>
     </section>
     <details class="settings">

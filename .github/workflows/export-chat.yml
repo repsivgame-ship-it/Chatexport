@@ -1,0 +1,76 @@
+name: ChatExport – Browser-Export
+run-name: ChatExport · ${{ inputs.format }}
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Öffentlicher KI-Freigabelink (wird auf GitHub sichtbar)
+        required: true
+        type: string
+      format:
+        description: Dateiformat
+        required: true
+        default: zip
+        type: choice
+        options:
+          - zip
+          - pdf
+          - txt
+          - html
+          - md
+          - docx
+          - json
+          - csv
+      public_ok:
+        description: Ich darf diesen Chat öffentlich als GitHub-Artefakt zugänglich machen.
+        required: true
+        default: false
+        type: boolean
+permissions:
+  contents: read
+concurrency:
+  group: chatexport-manual
+  cancel-in-progress: false
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Freigabe bestätigen
+        if: ${{ !inputs.public_ok }}
+        run: |
+          echo "::error::Bitte bestätige, dass der Chat auf GitHub als Artefakt verfügbar sein darf."
+          exit 1
+      - name: Repository laden
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Node.js installieren
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Abhängigkeiten installieren
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Chromium installieren
+        run: npx playwright install --with-deps chromium
+      - name: Browser- und Exporttests
+        run: npm test
+      - name: Chat laden, prüfen und umwandeln
+        env:
+          CHAT_URL: ${{ inputs.url }}
+          EXPORT_FORMAT: ${{ inputs.format }}
+        run: |
+          mkdir -p export-result
+          node backend/cli.mjs "$CHAT_URL" "$EXPORT_FORMAT" "export-result/chat.$EXPORT_FORMAT"
+      - name: Download bereitstellen
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChatExport-${{ github.run_id }}
+          path: export-result/
+          if-no-files-found: error
+          retention-days: 1
+      - name: Ergebnis
+        if: always()
+        run: |
+          echo "## ChatExport" >> "$GITHUB_STEP_SUMMARY"
+          echo "Bei Erfolg findest du die Datei unten unter **Artifacts**. Bei Fehlern öffne den fehlgeschlagenen Schritt. Das Artefakt läuft nach einem Tag ab." >> "$GITHUB_STEP_SUMMARY"

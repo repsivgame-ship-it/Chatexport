@@ -35,6 +35,14 @@ $('content').addEventListener('input',()=>{imported=null;try{const data=parse($(
 $('clear').addEventListener('click',()=>{imported=null;$('content').value='';$('file').value='';$('importInfo').textContent='Noch kein Chat importiert.';$('status').hidden=true;});
 $('file').addEventListener('change',async()=>{try{const file=$('file').files[0];if(!file)return;if(file.size>3_000_000)throw Error('Datei ist zu groß.');importData(parse(await file.text()));status('Datei erfolgreich importiert.','success');}catch(e){status(e.message,'error');}});
 $('url').addEventListener('input',()=>{try{const {rule}=identify($('url').value.trim());$('provider').textContent=rule.name;$('provider').hidden=false;}catch{$('provider').hidden=true;}});
+$('actionExport').addEventListener('click',()=>{
+  let source;
+  try{source=identify($('url').value.trim());}catch(e){status(e.message,'error');return;}
+  const picks=selected(),format=picks.length===1?picks[0]:'zip';
+  const actionUrl='https://github.com/repsivgame-ship-it/Chatexport/actions/workflows/export-chat.yml';
+  window.open(actionUrl,'_blank','noopener,noreferrer');
+  navigator.clipboard?.writeText(source.url).then(()=>status('Link kopiert. In GitHub „Run workflow“ öffnen, Link einfügen und Format '+format+' wählen.','success')).catch(()=>status('Kopiere den Link aus dem Eingabefeld. In GitHub „Run workflow“ öffnen und Format '+format+' wählen.'));
+});
 $('openChat').addEventListener('click',()=>{try{const {url}=identify($('url').value.trim());window.open(url,'_blank','noopener,noreferrer');}catch(e){status(e.message,'error');}});
 $('bookmark').href=bookmarklet;
 $('copyBookmark').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(bookmarklet);status('Lesezeichen-Code kopiert. Speichere ihn als URL eines neuen Lesezeichens.','success');}catch{status('Kopieren nicht möglich. Ziehe das Lesezeichen in die Browser-Lesezeichenleiste.','error');}});

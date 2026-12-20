@@ -1,22 +1,516 @@
 export const rules=[
-  {name:'ChatGPT',hosts:['chatgpt.com','chat.openai.com'],prefix:'/share/',user:['[data-message-author-role="user"]'],assistant:['[data-message-author-role="assistant"]']},
-  {name:'Claude',hosts:['claude.ai'],prefix:'/share/',user:['[data-testid="user-message"]','[data-is-user-message="true"]'],assistant:['[data-testid="assistant-message"]','[data-is-assistant-message="true"]','.font-claude-message']},
-  {name:'Gemini',hosts:['gemini.google.com'],prefix:'/share/',user:['user-query','[data-test-id="user-query"]'],assistant:['model-response','[data-test-id="model-response"]']},
-  {name:'Grok',hosts:['grok.com','www.grok.com'],prefix:'/share/',user:['[data-message-author-role="user"]','[data-testid="user-message"]','[data-role="user"]'],assistant:['[data-message-author-role="assistant"]','[data-testid="assistant-message"]','[data-role="assistant"]']},
-  {name:'Perplexity',hosts:['perplexity.ai','www.perplexity.ai'],prefix:'/search/',user:['[data-testid="user-message"]','[data-testid="query-text"]','[data-role="user"]'],assistant:['[data-testid="assistant-message"]','[data-testid="answer"]','[data-role="assistant"]']},
-  {name:'Copilot',hosts:['copilot.microsoft.com'],prefix:'/shares/',user:['[data-content="user-message"]','[data-testid="user-message"]','[data-role="user"]'],assistant:['[data-content="ai-message"]','[data-testid="assistant-message"]','[data-role="assistant"]']},
-  {name:'DeepSeek',hosts:['chat.deepseek.com'],prefix:'/share/',user:['[data-role="user"]','[data-testid="user-message"]','[data-message-author-role="user"]'],assistant:['[data-role="assistant"]','[data-testid="assistant-message"]','[data-message-author-role="assistant"]']}
+  {
+    "name": "ChatGPT",
+    "hosts": [
+      "chatgpt.com",
+      "chat.openai.com"
+    ],
+    "path": "^\\/share\\/[\\w-]+\\/?$",
+    "user": [
+      "[data-message-author-role=\"user\"]",
+      "[data-message-role=\"user\"]",
+      "[data-role=\"user\"]",
+      "[data-author=\"user\"]",
+      "[data-testid=\"user-message\"]",
+      "[data-testid=\"human-message\"]",
+      "[data-is-user-message=\"true\"]",
+      "[data-sender=\"user\"]",
+      ".user-message",
+      ".message-user"
+    ],
+    "assistant": [
+      "[data-message-author-role=\"assistant\"]",
+      "[data-message-role=\"assistant\"]",
+      "[data-role=\"assistant\"]",
+      "[data-role=\"bot\"]",
+      "[data-author=\"assistant\"]",
+      "[data-testid=\"assistant-message\"]",
+      "[data-testid=\"bot-message\"]",
+      "[data-is-assistant-message=\"true\"]",
+      "[data-sender=\"assistant\"]",
+      ".assistant-message",
+      ".message-assistant",
+      ".bot-message"
+    ]
+  },
+  {
+    "name": "Claude",
+    "hosts": [
+      "claude.ai"
+    ],
+    "path": "^\\/share\\/[\\w-]+\\/?$",
+    "user": [
+      "[data-testid=\"user-message\"]",
+      ".font-user-message",
+      "[data-message-author-role=\"user\"]",
+      "[data-message-role=\"user\"]",
+      "[data-role=\"user\"]",
+      "[data-author=\"user\"]",
+      "[data-testid=\"human-message\"]",
+      "[data-is-user-message=\"true\"]",
+      "[data-sender=\"user\"]",
+      ".user-message",
+      ".message-user"
+    ],
+    "assistant": [
+      "[data-testid=\"assistant-message\"]",
+      ".font-claude-message",
+      ".font-claude-response",
+      "[data-message-author-role=\"assistant\"]",
+      "[data-message-role=\"assistant\"]",
+      "[data-role=\"assistant\"]",
+      "[data-role=\"bot\"]",
+      "[data-author=\"assistant\"]",
+      "[data-testid=\"bot-message\"]",
+      "[data-is-assistant-message=\"true\"]",
+      "[data-sender=\"assistant\"]",
+      ".assistant-message",
+      ".message-assistant",
+      ".bot-message"
+    ]
+  },
+  {
+    "name": "Gemini",
+    "hosts": [
+      "gemini.google.com"
+    ],
+    "path": "^\\/share\\/[\\w-]+\\/?$",
+    "user": [
+      "user-query",
+      "[data-test-id=\"user-query\"]",
+      ".user-query-container",
+      "[data-message-author-role=\"user\"]",
+      "[data-message-role=\"user\"]",
+      "[data-role=\"user\"]",
+      "[data-author=\"user\"]",
+      "[data-testid=\"user-message\"]",
+      "[data-testid=\"human-message\"]",
+      "[data-is-user-message=\"true\"]",
+      "[data-sender=\"user\"]",
+      ".user-message",
+      ".message-user"
+    ],
+    "assistant": [
+      "model-response",
+      "[data-test-id=\"model-response\"]",
+      ".model-response",
+      "[data-message-author-role=\"assistant\"]",
+      "[data-message-role=\"assistant\"]",
+      "[data-role=\"assistant\"]",
+      "[data-role=\"bot\"]",
+      "[data-author=\"assistant\"]",
+      "[data-testid=\"assistant-message\"]",
+      "[data-testid=\"bot-message\"]",
+      "[data-is-assistant-message=\"true\"]",
+      "[data-sender=\"assistant\"]",
+      ".assistant-message",
+      ".message-assistant",
+      ".bot-message"
+    ]
+  },
+  {
+    "name": "Grok",
+    "hosts": [
+      "grok.com",
+      "www.grok.com",
+      "x.com"
+    ],
+    "path": "^\\/(?:i\\/grok\\/)?share\\/[\\w=%.-]+\\/?$",
+    "user": [
+      "[data-testid=\"user-message\"]",
+      "[data-message-type=\"user\"]",
+      "[data-message-author-role=\"user\"]",
+      "[data-message-role=\"user\"]",
+      "[data-role=\"user\"]",
+      "[data-author=\"user\"]",
+      "[data-testid=\"human-message\"]",
+      "[data-is-user-message=\"true\"]",
+      "[data-sender=\"user\"]",
+      ".user-message",
+      ".message-user"
+    ],
+    "assistant": [
+      "[data-testid=\"assistant-message\"]",
+      "[data-message-type=\"assistant\"]",
+      "[data-message-author-role=\"assistant\"]",
+      "[data-message-role=\"assistant\"]",
+      "[data-role=\"assistant\"]",
+      "[data-role=\"bot\"]",
+      "[data-author=\"assistant\"]",
+      "[data-testid=\"bot-message\"]",
+      "[data-is-assistant-message=\"true\"]",
+      "[data-sender=\"assistant\"]",
+      ".assistant-message",
+      ".message-assistant",
+      ".bot-message"
+    ]
+  },
+  {
+    "name": "Perplexity",
+    "hosts": [
+      "www.perplexity.ai",
+      "perplexity.ai"
+    ],
+    "path": "^\\/search\\/[\\w.-]+\\/?$",
+    "user": [
+      "[data-testid=\"user-message\"]",
+      "[data-testid=\"query-text\"]",
+      "[data-testid=\"search-query\"]",
+      "[data-message-author-role=\"user\"]",
+      "[data-message-role=\"user\"]",
+      "[data-role=\"user\"]",
+      "[data-author=\"user\"]",
+      "[data-testid=\"human-message\"]",
+      "[data-is-user-message=\"true\"]",
+      "[data-sender=\"user\"]",
+      ".user-message",
+      ".message-user"
+    ],
+    "assistant": [
+      "[data-testid=\"assistant-message\"]",
+      "[data-testid=\"answer\"]",
+      "[data-testid=\"answer-content\"]",
+      "[data-message-author-role=\"assistant\"]",
+      "[data-message-role=\"assistant\"]",
+      "[data-role=\"assistant\"]",
+      "[data-role=\"bot\"]",
+      "[data-author=\"assistant\"]",
+      "[data-testid=\"bot-message\"]",
+      "[data-is-assistant-message=\"true\"]",
+      "[data-sender=\"assistant\"]",
+      ".assistant-message",
+      ".message-assistant",
+      ".bot-message"
+    ]
+  },
+  {
+    "name": "Copilot",
+    "hosts": [
+      "copilot.microsoft.com"
+    ],
+    "path": "^\\/shares?\\/[\\w-]+\\/?$",
+    "user": [
+      "[data-content=\"user-message\"]",
+      "[data-testid=\"user-message\"]",
+      "[data-message-author-role=\"user\"]",
+      "[data-message-role=\"user\"]",
+      "[data-role=\"user\"]",
+      "[data-author=\"user\"]",
+      "[data-testid=\"human-message\"]",
+      "[data-is-user-message=\"true\"]",
+      "[data-sender=\"user\"]",
+      ".user-message",
+      ".message-user"
+    ],
+    "assistant": [
+      "[data-content=\"ai-message\"]",
+      "[data-testid=\"assistant-message\"]",
+      "[data-message-author-role=\"assistant\"]",
+      "[data-message-role=\"assistant\"]",
+      "[data-role=\"assistant\"]",
+      "[data-role=\"bot\"]",
+      "[data-author=\"assistant\"]",
+      "[data-testid=\"bot-message\"]",
+      "[data-is-assistant-message=\"true\"]",
+      "[data-sender=\"assistant\"]",
+      ".assistant-message",
+      ".message-assistant",
+      ".bot-message"
+    ]
+  },
+  {
+    "name": "DeepSeek",
+    "hosts": [
+      "chat.deepseek.com"
+    ],
+    "path": "^\\/share\\/[\\w-]+\\/?$",
+    "user": [
+      "[data-role=\"user\"]",
+      "[data-role=\"human\"]",
+      "[data-message-author-role=\"user\"]",
+      "[data-message-role=\"user\"]",
+      "[data-author=\"user\"]",
+      "[data-testid=\"user-message\"]",
+      "[data-testid=\"human-message\"]",
+      "[data-is-user-message=\"true\"]",
+      "[data-sender=\"user\"]",
+      ".user-message",
+      ".message-user"
+    ],
+    "assistant": [
+      "[data-role=\"assistant\"]",
+      "[data-role=\"model\"]",
+      "[data-message-author-role=\"assistant\"]",
+      "[data-message-role=\"assistant\"]",
+      "[data-role=\"bot\"]",
+      "[data-author=\"assistant\"]",
+      "[data-testid=\"assistant-message\"]",
+      "[data-testid=\"bot-message\"]",
+      "[data-is-assistant-message=\"true\"]",
+      "[data-sender=\"assistant\"]",
+      ".assistant-message",
+      ".message-assistant",
+      ".bot-message"
+    ]
+  },
+  {
+    "name": "Qwen",
+    "hosts": [
+      "chat.qwen.ai",
+      "qianwen.com",
+      "www.qianwen.com"
+    ],
+    "path": "^\\/(?:s|share\\/chat)\\/[\\w-]+\\/?$",
+    "user": [
+      "[data-message-type=\"user\"]",
+      ".chat-user-message",
+      "[data-message-author-role=\"user\"]",
+      "[data-message-role=\"user\"]",
+      "[data-role=\"user\"]",
+      "[data-author=\"user\"]",
+      "[data-testid=\"user-message\"]",
+      "[data-testid=\"human-message\"]",
+      "[data-is-user-message=\"true\"]",
+      "[data-sender=\"user\"]",
+      ".user-message",
+      ".message-user"
+    ],
+    "assistant": [
+      "[data-message-type=\"assistant\"]",
+      ".chat-assistant-message",
+      "[data-message-author-role=\"assistant\"]",
+      "[data-message-role=\"assistant\"]",
+      "[data-role=\"assistant\"]",
+      "[data-role=\"bot\"]",
+      "[data-author=\"assistant\"]",
+      "[data-testid=\"assistant-message\"]",
+      "[data-testid=\"bot-message\"]",
+      "[data-is-assistant-message=\"true\"]",
+      "[data-sender=\"assistant\"]",
+      ".assistant-message",
+      ".message-assistant",
+      ".bot-message"
+    ]
+  },
+  {
+    "name": "Mistral",
+    "hosts": [
+      "chat.mistral.ai"
+    ],
+    "path": "^\\/chat\\/[\\w-]+\\/?$",
+    "user": [
+      "[data-testid=\"user-message\"]",
+      "[data-role=\"user\"]",
+      "[data-message-author-role=\"user\"]",
+      "[data-message-role=\"user\"]",
+      "[data-author=\"user\"]",
+      "[data-testid=\"human-message\"]",
+      "[data-is-user-message=\"true\"]",
+      "[data-sender=\"user\"]",
+      ".user-message",
+      ".message-user"
+    ],
+    "assistant": [
+      "[data-testid=\"assistant-message\"]",
+      "[data-role=\"assistant\"]",
+      "[data-message-author-role=\"assistant\"]",
+      "[data-message-role=\"assistant\"]",
+      "[data-role=\"bot\"]",
+      "[data-author=\"assistant\"]",
+      "[data-testid=\"bot-message\"]",
+      "[data-is-assistant-message=\"true\"]",
+      "[data-sender=\"assistant\"]",
+      ".assistant-message",
+      ".message-assistant",
+      ".bot-message"
+    ]
+  },
+  {
+    "name": "Kimi",
+    "hosts": [
+      "kimi.com",
+      "www.kimi.com"
+    ],
+    "path": "^\\/share\\/[\\w-]+\\/?$",
+    "user": [
+      "[data-role=\"user\"]",
+      ".segment-user",
+      "[data-message-author-role=\"user\"]",
+      "[data-message-role=\"user\"]",
+      "[data-author=\"user\"]",
+      "[data-testid=\"user-message\"]",
+      "[data-testid=\"human-message\"]",
+      "[data-is-user-message=\"true\"]",
+      "[data-sender=\"user\"]",
+      ".user-message",
+      ".message-user"
+    ],
+    "assistant": [
+      "[data-role=\"assistant\"]",
+      ".segment-assistant",
+      "[data-message-author-role=\"assistant\"]",
+      "[data-message-role=\"assistant\"]",
+      "[data-role=\"bot\"]",
+      "[data-author=\"assistant\"]",
+      "[data-testid=\"assistant-message\"]",
+      "[data-testid=\"bot-message\"]",
+      "[data-is-assistant-message=\"true\"]",
+      "[data-sender=\"assistant\"]",
+      ".assistant-message",
+      ".message-assistant",
+      ".bot-message"
+    ]
+  },
+  {
+    "name": "Poe",
+    "hosts": [
+      "poe.com",
+      "www.poe.com"
+    ],
+    "path": "^\\/s\\/[\\w-]+\\/?$",
+    "user": [
+      "[data-testid=\"user-message\"]",
+      "[data-role=\"user\"]",
+      "[data-message-author-role=\"user\"]",
+      "[data-message-role=\"user\"]",
+      "[data-author=\"user\"]",
+      "[data-testid=\"human-message\"]",
+      "[data-is-user-message=\"true\"]",
+      "[data-sender=\"user\"]",
+      ".user-message",
+      ".message-user"
+    ],
+    "assistant": [
+      "[data-testid=\"bot-message\"]",
+      "[data-role=\"bot\"]",
+      "[data-message-author-role=\"assistant\"]",
+      "[data-message-role=\"assistant\"]",
+      "[data-role=\"assistant\"]",
+      "[data-author=\"assistant\"]",
+      "[data-testid=\"assistant-message\"]",
+      "[data-is-assistant-message=\"true\"]",
+      "[data-sender=\"assistant\"]",
+      ".assistant-message",
+      ".message-assistant",
+      ".bot-message"
+    ]
+  },
+  {
+    "name": "Z.ai",
+    "hosts": [
+      "chat.z.ai",
+      "chatglm.cn",
+      "www.chatglm.cn"
+    ],
+    "path": "^\\/(?:s|share)\\/[\\w-]+\\/?$",
+    "user": [
+      "[data-role=\"user\"]",
+      ".user-message",
+      "[data-message-author-role=\"user\"]",
+      "[data-message-role=\"user\"]",
+      "[data-author=\"user\"]",
+      "[data-testid=\"user-message\"]",
+      "[data-testid=\"human-message\"]",
+      "[data-is-user-message=\"true\"]",
+      "[data-sender=\"user\"]",
+      ".message-user"
+    ],
+    "assistant": [
+      "[data-role=\"assistant\"]",
+      ".assistant-message",
+      "[data-message-author-role=\"assistant\"]",
+      "[data-message-role=\"assistant\"]",
+      "[data-role=\"bot\"]",
+      "[data-author=\"assistant\"]",
+      "[data-testid=\"assistant-message\"]",
+      "[data-testid=\"bot-message\"]",
+      "[data-is-assistant-message=\"true\"]",
+      "[data-sender=\"assistant\"]",
+      ".message-assistant",
+      ".bot-message"
+    ]
+  },
+  {
+    "name": "Manus",
+    "hosts": [
+      "manus.im",
+      "www.manus.im"
+    ],
+    "path": "^\\/share\\/[\\w-]+\\/?$",
+    "user": [
+      "[data-role=\"user\"]",
+      "[data-testid=\"human-message\"]",
+      "[data-message-author-role=\"user\"]",
+      "[data-message-role=\"user\"]",
+      "[data-author=\"user\"]",
+      "[data-testid=\"user-message\"]",
+      "[data-is-user-message=\"true\"]",
+      "[data-sender=\"user\"]",
+      ".user-message",
+      ".message-user"
+    ],
+    "assistant": [
+      "[data-role=\"assistant\"]",
+      "[data-testid=\"agent-message\"]",
+      "[data-message-author-role=\"assistant\"]",
+      "[data-message-role=\"assistant\"]",
+      "[data-role=\"bot\"]",
+      "[data-author=\"assistant\"]",
+      "[data-testid=\"assistant-message\"]",
+      "[data-testid=\"bot-message\"]",
+      "[data-is-assistant-message=\"true\"]",
+      "[data-sender=\"assistant\"]",
+      ".assistant-message",
+      ".message-assistant",
+      ".bot-message"
+    ]
+  },
+  {
+    "name": "Doubao",
+    "hosts": [
+      "doubao.com",
+      "www.doubao.com"
+    ],
+    "path": "^\\/thread\\/[\\w-]+\\/?$",
+    "user": [
+      "[data-role=\"user\"]",
+      "[data-testid=\"user-message\"]",
+      "[data-message-author-role=\"user\"]",
+      "[data-message-role=\"user\"]",
+      "[data-author=\"user\"]",
+      "[data-testid=\"human-message\"]",
+      "[data-is-user-message=\"true\"]",
+      "[data-sender=\"user\"]",
+      ".user-message",
+      ".message-user"
+    ],
+    "assistant": [
+      "[data-role=\"assistant\"]",
+      "[data-testid=\"assistant-message\"]",
+      "[data-message-author-role=\"assistant\"]",
+      "[data-message-role=\"assistant\"]",
+      "[data-role=\"bot\"]",
+      "[data-author=\"assistant\"]",
+      "[data-testid=\"bot-message\"]",
+      "[data-is-assistant-message=\"true\"]",
+      "[data-sender=\"assistant\"]",
+      ".assistant-message",
+      ".message-assistant",
+      ".bot-message"
+    ]
+  }
 ];
 export function identify(value){
-  const u=new URL(value);
+  let u=new URL(value);
+  if(u.hostname==='g.co'&&/^\/gemini\/share\/[\w-]+\/?$/.test(u.pathname))u=new URL('https://gemini.google.com'+u.pathname.replace('/gemini',''));
   if(u.protocol!=='https:'||u.port||u.password||u.username)throw Error('Nur HTTPS-Freigabelinks sind erlaubt.');
-  const rule=rules.find(p=>p.hosts.includes(u.hostname)&&u.pathname.startsWith(p.prefix)&&/^[\w.-]+\/?$/.test(u.pathname.slice(p.prefix.length)));
-  if(!rule)throw Error('Kein unterstützter öffentlicher Freigabelink.');
+  const rule=rules.find(p=>p.hosts.includes(u.hostname)&&new RegExp(p.path).test(u.pathname));
+  if(!rule||/%(?:2f|5c|2e|00)/i.test(u.pathname))throw Error('Kein unterstützter öffentlicher Freigabelink.');
   u.hash='';u.search='';return {url:u.href,rule};
 }
 // Executed by the user on the already opened share page, not by a remote service.
 async function capture(rules){
-  const r=rules.find(p=>p.hosts.includes(location.hostname)&&location.protocol==='https:'&&location.pathname.startsWith(p.prefix)&&/^[\w.-]+\/?$/.test(location.pathname.slice(p.prefix.length)));
+  const r=rules.find(p=>p.hosts.includes(location.hostname)&&location.protocol==='https:'&&new RegExp(p.path).test(location.pathname));
   if(!r){alert('ChatExport: Öffne zuerst einen unterstützten öffentlichen Freigabelink.');return;}
   if(document.getElementById('chatexport-progress'))return;
   const overlay=document.createElement('div');overlay.id='chatexport-progress';overlay.style.cssText='position:fixed;z-index:2147483647;inset:auto 16px 16px auto;max-width:300px;padding:16px;border-radius:12px;color:#fff;background:#176e55;font:14px system-ui;box-shadow:0 4px 20px #0005';document.body.append(overlay);
