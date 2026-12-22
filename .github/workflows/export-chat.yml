@@ -1,5 +1,5 @@
 name: ChatExport – Browser-Export
-run-name: ChatExport · ${{ inputs.format }}
+run-name: ChatExport · ${{ inputs.request_id || github.run_id }}
 on:
   workflow_dispatch:
     inputs:
@@ -21,6 +21,14 @@ on:
           - docx
           - json
           - csv
+      request_id:
+        description: Automatische Auftrags-ID (optional)
+        required: false
+        type: string
+      formats:
+        description: ZIP-Auswahl, z.B. pdf,txt,html (leer = alle)
+        required: false
+        type: string
       public_ok:
         description: Ich darf diesen Chat öffentlich als GitHub-Artefakt zugänglich machen.
         required: true
@@ -59,15 +67,27 @@ jobs:
         env:
           CHAT_URL: ${{ inputs.url }}
           EXPORT_FORMAT: ${{ inputs.format }}
+          EXPORT_SELECTION: ${{ inputs.formats }}
         run: |
           mkdir -p export-result
-          node backend/cli.mjs "$CHAT_URL" "$EXPORT_FORMAT" "export-result/chat.$EXPORT_FORMAT"
+          mkdir -p export-error
+          if ! node backend/cli.mjs "$CHAT_URL" "$EXPORT_FORMAT" "export-result/chat.$EXPORT_FORMAT" "$EXPORT_SELECTION" 2> >(tee export-error/error.txt >&2); then
+            exit 1
+          fi
       - name: Download bereitstellen
         uses: actions/upload-artifact@v4
         with:
           name: ChatExport-${{ github.run_id }}
           path: export-result/
           if-no-files-found: error
+          retention-days: 1
+      - name: Fehlermeldung bereitstellen
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChatExport-error-${{ github.run_id }}
+          path: export-error/error.txt
+          if-no-files-found: warn
           retention-days: 1
       - name: Ergebnis
         if: always()

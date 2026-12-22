@@ -9,7 +9,7 @@ export const launch = () => chromium.launch({
 });
 
 export async function snapshot(page,provider) {
-  return page.evaluate(({user,assistant})=>{
+  return page.evaluate(({user,assistant,googleMode})=>{
     const nodes=[];
     // Prefer the first matching adapter selector per role to avoid duplicate nested messages.
     for(const [role,selectors] of [['user',user],['assistant',assistant]]) {
@@ -19,6 +19,30 @@ export async function snapshot(page,provider) {
           for(const node of matches.filter(n=>!matches.some(m=>m!==n&&m.contains(n)))) nodes.push({role,node});
           break;
         }
+      }
+    }
+    // Experimental AI Mode fallback. Only accept pairs of separate visible prompt
+    // and answer blocks; do not dump unrelated search results as a conversation.
+    if(googleMode&&!nodes.length){
+      const root=document.querySelector('[data-async-type="folsrch"]');
+      if(root){
+        const prompt=/^(?:You (?:said|sent):|Du hast (?:gesagt|gesendet|geschrieben):)/i;
+        const candidates=[...root.querySelectorAll('h2,h3,[role="heading"],div')].filter(e=>e.getClientRects().length&&prompt.test(e.innerText.trim()));
+        const headers=candidates.filter(e=>!candidates.some(c=>c!==e&&e.contains(c)));
+        const pairs=[];
+        for(const header of headers){
+          let anchor=header,answer=null;
+          while(anchor&&anchor!==root){
+            const next=anchor.nextElementSibling;
+            if(next&&next.getClientRects().length&&next.innerText.trim()&&!headers.some(h=>next.contains(h))&&next.matches('div,section,article')&&next.querySelector('p,ul,ol,table,h2,h3')){
+              answer=next;break;
+            }
+            anchor=anchor.parentElement;
+          }
+          if(!answer||pairs.some(p=>p.node===answer||p.node.contains(answer)||answer.contains(p.node)))break;
+          pairs.push({role:'user',node:header},{role:'assistant',node:answer});
+        }
+        if(headers.length&&pairs.length===headers.length*2)nodes.push(...pairs);
       }
     }
     nodes.sort((a,b)=>a.node.compareDocumentPosition(b.node)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1);
@@ -86,7 +110,7 @@ export async function snapshot(page,provider) {
         return {role,text,markdown:md(content).trim(),html:clean(copy)};
       }).filter(m=>m.text)
     };
-  },{user:provider.user,assistant:provider.assistant});
+  },{user:provider.user,assistant:provider.assistant,googleMode:!!provider.googleMode});
 }
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const fingerprint=messages=>hash(JSON.stringify(messages.map(m=>[m.role,m.text])));
@@ -115,7 +139,7 @@ export async function waitForConversation(page,provider,limitMs=95000){
     });
     const fp=fingerprint(sample.messages);
     const roles=new Set(sample.messages.map(m=>m.role));
-    if(scroll.atEnd&&!sample.busy&&roles.has('user')&&roles.has('assistant')&&fp===previous)unchanged++;else unchanged=0;
+    if(scroll.atEnd&&!sample.busy&&roles.has('user')&&roles.has('assistant')&&(!provider.googleMode||(sample.messages.length%2===0&&sample.messages.every((m,i)=>m.role===(i%2?'assistant':'user'))))&&fp===previous)unchanged++;else unchanged=0;
     previous=fp;result=sample;
     if(unchanged>=4){
       const current=new Set(sample.messages.map(m=>hash(m.role+'\0'+m.text)));
@@ -137,6 +161,7 @@ export async function scrape(input,browser){
   for(let attempt=1;attempt<=3;attempt++){
     console.log('Browser-Abruf: Versuch '+attempt+'/3 ('+provider.name+')');
     const ctx=await browser.newContext({locale:'de-DE',viewport:{width:1200,height:850},serviceWorkers:'block',acceptDownloads:false});
+    let blocked=false;
     try{
       // Do not turn this service into an arbitrary web proxy.
       await ctx.route('**/*',route=>{
@@ -144,7 +169,7 @@ export async function scrape(input,browser){
         if(!allowedResource(req.url(),provider))return route.abort();
         if(req.isNavigationRequest()){
           let top=true;try{top=req.frame().parentFrame()===null;}catch{}
-          if(top){try{const id=identify(req.url());if(id.provider.name!==provider.name)return route.abort();}catch{return route.abort();}}
+          if(top){if(provider.googleMode&&/^\/sorry(?:\/|$)/.test(new URL(req.url()).pathname)){blocked=true;return route.abort();}try{const id=identify(req.url());if(id.provider.name!==provider.name)return route.abort();}catch{return route.abort();}}
         }
         if(req.resourceType()==='media')return route.abort();
         return route.continue();
@@ -156,10 +181,11 @@ export async function scrape(input,browser){
       if([401,403,404,410,429].includes(response.status()))throw new ExportError('SOURCE_'+response.status(),'Der Anbieter meldet HTTP '+response.status()+'. Prüfe die öffentliche Freigabe.',422);
       if(response.status()>=400)throw new ExportError('SOURCE_HTTP','Der Anbieter meldet HTTP '+response.status()+'.',502,true);
       try{if(identify(page.url()).provider.name!==provider.name)throw Error();}catch{throw new ExportError('SOURCE_REDIRECT','Der Anbieter hat auf eine Anmeldeseite oder nicht unterstützte Seite umgeleitet.',422);}
+      if(provider.googleMode&&await page.locator('form#captcha-form, iframe[src*="recaptcha"]').count())throw new ExportError('SOURCE_BLOCKED','Google blockiert den automatisierten Abruf durch eine Sicherheitsabfrage.',422);
       const result=await waitForConversation(page,provider);
       return {schemaVersion:1,provider:provider.name,title:result.title||provider.name+'-Chat',source:url,exportedAt:new Date().toISOString(),messageCount:result.messages.length,verification:'stable-dom-heuristic',messages:result.messages};
     }catch(error){
-      last=error instanceof ExportError?error:new ExportError('BROWSER_ERROR','Die Quellseite konnte nicht geladen oder gelesen werden.',502,true);
+      last=blocked?new ExportError('SOURCE_BLOCKED','Google blockiert den automatisierten Abruf durch eine Sicherheitsabfrage.',422):error instanceof ExportError?error:new ExportError('BROWSER_ERROR','Die Quellseite konnte nicht geladen oder gelesen werden.',502,true);
       console.warn(last.code+': '+last.message);
       if(!last.retryable||attempt===3)throw last;
     }finally{await ctx.close();}

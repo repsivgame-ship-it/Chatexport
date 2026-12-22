@@ -1,29 +1,25 @@
 # ChatExport – GitHub-only
 
-Öffentliche KI-Gespräche als PDF, TXT, HTML, Markdown, DOCX, JSON, CSV oder ZIP. GitHub Pages hostet die App. Kein dritter Hosting-Dienst, kein API-Schlüssel, kein öffentlicher Exportserver.
+Öffentliche KI-Gespräche als PDF, TXT, HTML, Markdown, DOCX, JSON, CSV oder ZIP. GitHub Pages hostet die App. Kein dritter Hosting-Dienst, kein separater Hosting-Dienst, kein öffentlicher Exportserver.
 
-## Automatischer Browser-Export auf GitHub Actions
-
-[GitHub-Export starten](https://github.com/repsivgame-ship-it/Chatexport/actions/workflows/export-chat.yml)
-
-1. „Run workflow“ öffnen, öffentlichen Freigabelink, Format und Freigabe bestätigen.
-2. Job starten. Chromium wird auf GitHub gestartet, scrollt durch den Chat und wartet auf stabile Nachrichtenzustände.
-3. Bei Erfolg eine Datei unter „Artifacts“ herunterladen (Aufbewahrung: ein Tag). Bei Fehlern den fehlgeschlagenen Schritt öffnen. ZIP enthält alle sieben Formate.
-4. Zum Starten ist Schreibzugriff auf das Repository nötig. Andere Nutzer können das Repository forken und in ihrem eigenen Fork den Workflow verwenden; GitHub-Login ist erforderlich.
-
-**Datenschutz:** Das Repository ist öffentlich. Freigabedaten, Logs und die erzeugten Dateien können anderen GitHub-Nutzern zugänglich sein. Nur ausdrücklich dafür freigegebene Inhalte verwenden. Der Workflow ist manuell und für die projektbezogene Nutzung/Erprobung gedacht, nicht als anonymes öffentliches serverloses Backend.
-
-### Anbieter (Beta-Adapter)
-
-ChatGPT, Claude, Gemini (auch g.co-Kurzlinks), Grok und Grok auf X, Perplexity, Copilot, DeepSeek, Qwen, Mistral, Kimi, Poe, Z.ai, Manus, Doubao. Die Link-Erkennung ist getestet, aber die live genutzten Seitenlayouts müssen einzeln verifiziert werden. Login, Zugriffsschutz, Captchas oder nicht erkannte Nachrichten führen zu Fehlern; der Export versucht nicht, Zugriffssperren zu umgehen.
-
-## Webseite
+## Automatischer Browser-Export direkt auf der Webseite
 
 [ChatExport öffnen](https://repsivgame-ship-it.github.io/Chatexport/)
 
-Link eingeben und Chat öffnen. Falls der Anbieter CORS-Zugriff gestattet und Nachrichten im statischen HTML ausliefert, kann „Direktabruf versuchen“ sie importieren; die Vollständigkeit muss beim statischen Abruf manuell geprüft werden. JavaScript der fremden Seite kann GitHub Pages nicht ausführen.
+1. Einmal pro Browser-Tab unter „GitHub-Verbindung“ das Repository und einen kurzlebigen, fein granularen GitHub-Token mit **Actions: Read and write** für genau dieses Repository verbinden. Der Token bleibt nur im Speicher des Tabs und wird ausschließlich an die GitHub-API gesendet. Niemals einen Token im Repository oder im Chat veröffentlichen.
+2. Öffentlichen Freigabelink eingeben, Format(e) wählen und die öffentliche Verfügbarkeit auf GitHub bestätigen.
+3. Der Workflow startet per GitHub-API. Die Webseite zeigt Fortschritt oder Fehler an und lädt das fertige Artefakt direkt herunter, wenn der Browser den GitHub-Download gestattet. Bei blockierten Weiterleitungen steht ein GitHub-Downloadlink bereit.
+4. Zum Starten ist Schreibzugriff auf das Repository notwendig. Andere Personen können einen eigenen Fork mit aktivierten Actions verwenden. Ein anonymer, öffentlicher Actions-Start ist nicht möglich.
 
-Für einen bereits geöffneten **öffentlichen Freigabelink** kannst du das Browser-Lesezeichen erstellen und auf der Chatseite ausführen. Das Lesezeichen scrollt, wartet auf mehrere stabile Nachrichtenzustände, meldet Fehler und lädt ein JSON herunter. Es sendet keine Chatdaten an einen Server. Das JSON auf der GitHub-Seite importieren, Format(e) wählen. Alternativ Text kopieren oder TXT/Markdown importieren. Lesezeichen funktionieren nicht in allen Mobilbrowsern oder bei allen Layouts. Keine Garantie, dass sämtliche Nachrichten freigegeben oder erkannt werden. Die Exporte aus der Webseite sind überwiegend textbasiert, PDF ist bildbasiert (nicht durchsuchbar), DOCX enthält Text. Alle Formate können lokal ohne weitere Server generiert werden. ZIP wird unkomprimiert erstellt.
+**Datenschutz:** Das Repository ist öffentlich. Freigabedaten, Logs und die erzeugten Dateien können anderen GitHub-Nutzern zugänglich sein. Nur ausdrücklich dafür freigegebene Inhalte verwenden. Artefakte werden einen Tag aufbewahrt. Der Workflow dient der projektbezogenen Nutzung, nicht als anonymes öffentliches serverloses Backend.
+
+### Anbieter (15 Beta-Adapter)
+
+ChatGPT, Claude, Gemini (auch g.co-Kurzlinks), Google AI Mode (Google-Suche, share.google/aimode/…), Grok und Grok auf X, Perplexity, Copilot, DeepSeek, Qwen, Mistral, Kimi, Poe, Z.ai, Manus, Doubao. Google AI Mode ist unabhängig von Gemini. Das Freigabe- und Weiterleitungsformat wurde überprüft; die tatsächliche Nachrichtenextraktion ist experimentell, weil Google den Live-Browserabruf mit einer Sicherheitsabfrage blockiert hat. Zugriffssperren werden nicht umgangen. Bei unbekannten Layouts oder fehlenden Nachrichten gibt es eine Fehlermeldung. Die Ladeprüfung ist eine Heuristik und keine Garantie für Vollständigkeit.
+
+## Lokaler Export (ohne GitHub-Verbindung)
+
+Text oder JSON auf der Webseite importieren und lokal umwandeln. Ein Browser-Lesezeichen für bereits geöffnete öffentliche Freigabelinks kann stabile Nachrichten erkennen und eine JSON-Datei erzeugen; es funktioniert nicht auf allen Smartphones und Seitenlayouts. Alternativ Text kopieren. Lokaler PDF-Export ist bildbasiert; DOCX enthält Text. Alle sieben Formate können ohne weiteren Server erzeugt werden.
 
 ## Automatischer Browser-Abruf per lokaler CLI
 

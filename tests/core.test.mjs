@@ -64,7 +64,7 @@ test('load-check waits through a changing conversation until stable',async()=>{
   const out=await waitForConversation(page,providers[0],1000);
   assert.equal(out.messages.length,3);assert.ok(reads>=7);
 });
-test('recognizes 14 providers including canonical Gemini shortlinks',()=>{
+test('recognizes original providers including canonical Gemini shortlinks',()=>{
   const examples=[
     ['https://chatgpt.com/share/example','ChatGPT'],['https://claude.ai/share/example','Claude'],
     ['https://g.co/gemini/share/example','Gemini'],['https://grok.com/share/abc%3D%3D_123','Grok'],
@@ -86,5 +86,27 @@ test('all provider adapters have semantic role fallback',{skip:skipBrowser},asyn
       const s=await snapshot(page,provider);
       assert.equal(s.messages.length,2,provider.name);assert.equal(s.messages[0].role,'user');assert.equal(s.messages[1].role,'assistant');
     }
+  }finally{await page.close();}
+});
+
+test('Google AI Mode share URLs and verified redirect parameters are accepted',async()=>{
+  const front=await import('../docs/capture.js');
+  const short='https://share.google/aimode/test_123';
+  const full='https://www.google.com/search?smstk=test&udm=50&source=sh%2Fx%2Faim%2Fm1%2F1&q=Frage';
+  for(const u of [short,full]){
+    assert.equal(identify(u).provider.name,'Google AI Mode');
+    assert.equal(front.identify(u).rule.name,'Google AI Mode');
+    assert.equal(identify(u).url,u);
+  }
+  for(const u of ['https://www.google.com/search?q=hello','https://share.google/search?smstk=x&udm=50&source=sh/x/aim/x','https://www.google.com/search?udm=50&smstk=x','https://share.google/other/123','https://www.google.com/sorry/index']){
+    assert.throws(()=>identify(u));assert.throws(()=>front.identify(u));
+  }
+});
+test('Google AI Mode separates prompt and answer blocks',{skip:skipBrowser},async()=>{
+  const page=await browser.newPage();
+  try{
+    await page.setContent('<main><div data-async-type="folsrch"><section><h2>You said: Hello</h2><div><p>First answer</p></div></section><section><h2>You said: Next</h2><div><p>Second answer</p></div></section></div></main>');
+    const s=await snapshot(page,providers.find(p=>p.googleMode));
+    assert.deepEqual(s.messages.map(m=>[m.role,m.text]),[['user','You said: Hello'],['assistant','First answer'],['user','You said: Next'],['assistant','Second answer']]);
   }finally{await page.close();}
 });

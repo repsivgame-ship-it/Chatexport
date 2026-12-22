@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="KI-Gespräche lokal als PDF, Text, Markdown und weitere Formate exportieren.">
+  <meta name="description" content="KI-Gespräche automatisch über GitHub Actions exportieren.">
   <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com https://*.blob.core.windows.net https://*.actions.githubusercontent.com https://*.githubusercontent.com; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>ChatExport – KI-Chats exportieren</title>
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="app.js"></script>
@@ -12,50 +13,60 @@
 <body>
   <header class="top">
     <a class="brand" href="./" aria-label="ChatExport Startseite"><span class="logo">↳</span>ChatExport</a>
-    <a href="https://github.com/repsivgame-ship-it/Chatexport" class="nav">GitHub ↗</a>
+    <a href="https://github.com/repsivgame-ship-it/Chatexport" class="nav" target="_blank" rel="noopener">GitHub ↗</a>
   </header>
   <main>
     <section class="intro">
       <h1>Deine KI-Chats.<br><span>Dein Dateiformat.</span></h1>
-      <p>KI-Gespräche automatisch abrufen und exportieren – mit GitHub Actions oder lokal im Browser.</p>
+      <p>Link einfügen, Format auswählen, herunterladen. Der Browser-Abruf läuft über GitHub Actions.</p>
     </section>
     <section class="workspace" aria-label="Chat exportieren">
       <form id="exportForm" class="panel">
-        <div class="section-head"><h2>Chat hinzufügen</h2><span id="provider" class="provider" hidden></span></div>
+        <div class="section-head"><h2>Öffentlicher Chatlink</h2><span id="provider" class="provider" hidden></span></div>
         <div class="url-wrap"><input id="url" type="url" placeholder="https://chatgpt.com/share/…" autocomplete="off" spellcheck="false" aria-label="Öffentlicher Chatlink"></div>
-        <div class="action-row"><button type="button" class="secondary" id="actionExport">GitHub-Abruf starten ↗</button><button type="button" class="link-button" id="openChat">Chat öffnen</button></div>
-        <p class="hint">Wähle die Formate unten und starte den Browser-Abruf. GitHub benötigt Schreibzugriff auf das Repository. Eingaben und Artefakte des öffentlichen Repositories können sichtbar sein.</p><details class="action-help"><summary>So funktioniert GitHub Actions</summary><ol><li>GitHub-Abruf starten: Der Link wird kopiert.</li><li>In GitHub „Run workflow“ öffnen, Link einfügen, Format auswählen und öffentliche Freigabe bestätigen.</li><li>Nach Abschluss unter „Artifacts“ herunterladen. Bei einem Fehler den Job öffnen.</li></ol><a class="secondary" href="https://github.com/repsivgame-ship-it/Chatexport/actions/workflows/export-chat.yml" target="_blank" rel="noopener">Exportaufträge &amp; Ergebnisse</a></details><button type="button" class="link-button" id="direct">Alternativ: Direktabruf im Browser versuchen</button>
-        <div class="import-block">
-          <label for="content">Chattext oder ChatExport-JSON</label>
-          <textarea id="content" rows="5" placeholder="Kopierten Chat hier einfügen …"></textarea>
-          <div class="action-row"><label class="secondary file-label">Datei importieren<input id="file" type="file" accept=".json,.txt,.md,text/plain,application/json" hidden></label><button type="button" class="link-button" id="clear">Leeren</button></div>
-          <p class="hint" id="importInfo" aria-live="polite">Noch kein Chat importiert.</p>
-        </div>
         <div class="section-head formats-head"><h2>Dateiformate</h2><button type="button" class="link-button" id="toggleAll">Alle wählen</button></div>
         <div id="formats" class="formats"></div>
+        <label class="consent"><input type="checkbox" id="consent"><span>Dieser Chat darf auf GitHub als Artefakt verfügbar sein. Keine vertraulichen Inhalte verwenden.</span></label>
         <button id="submit" class="primary" type="submit"><span id="submitText">Chat exportieren</span><span aria-hidden="true">↓</span></button>
+        <div id="job" class="job" hidden>
+          <div class="section-head"><h2 id="jobTitle">Export</h2><span class="provider" id="jobState">Warten</span></div>
+          <progress id="progress" max="1"></progress>
+          <p id="jobDetail" class="hint" aria-live="polite"></p>
+          <div class="action-row"><button type="button" class="secondary" id="download" hidden>Datei herunterladen ↓</button><button type="button" class="link-button" id="stop" hidden>Überwachung stoppen</button><button type="button" class="link-button" id="resume" hidden>Weiter verfolgen</button><a id="downloadFallback" class="secondary" target="_blank" rel="noopener" hidden>GitHub-Download ↗</a><a id="jobLink" class="link-button" target="_blank" rel="noopener" hidden>Details ↗</a></div>
+        </div>
         <div id="status" role="status" aria-live="polite" class="status" hidden></div>
       </form>
       <aside class="side">
         <div class="mini-panel">
-          <h2>Chat automatisch erfassen</h2>
-          <p>Auf Desktop-Browsern: Speichere das Export-Lesezeichen. Öffne anschließend den öffentlichen Chat und klicke es an. Es wartet und scrollt, speichert eine JSON-Datei und meldet Ladefehler.</p>
-          <a id="bookmark" class="bookmark" href="#">ChatExport-Lesezeichen</a>
-          <button type="button" class="link-button" id="copyBookmark">Lesezeichen-Code kopieren</button>
-          <p>Ziehe das Lesezeichen in die Lesezeichenleiste oder speichere den kopierten Code als Lesezeichen-URL. Die heruntergeladene JSON-Datei hier importieren. Funktioniert nur in unterstützten Browsern und Seitenlayouts.</p>
+          <div class="section-head"><h2>GitHub-Verbindung</h2><span class="provider" id="connectionBadge">Nicht verbunden</span></div>
+          <details id="connectionPanel" class="action-help">
+            <summary>Einmal pro Browser-Tab verbinden</summary>
+            <label class="field-label" for="repo">Repository</label>
+            <input id="repo" class="field-input" type="text" value="repsivgame-ship-it/Chatexport" autocomplete="off" spellcheck="false">
+            <label class="field-label" for="token">Fein granularer Zugriffstoken</label>
+            <input id="token" class="field-input" type="password" placeholder="github_pat_…" autocomplete="off" spellcheck="false">
+            <p>Nur einen kurzlebigen Token für dein eigenes Repository, mit <strong>Actions: Read and write</strong>, verwenden. Er wird nur im Speicher dieses Tabs gehalten und an die offizielle GitHub-API gesendet. Niemals einen Token in einem Chat oder Repository veröffentlichen.</p>
+            <div class="action-row"><button type="button" class="secondary" id="connect">Verbinden</button><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" class="link-button">Token erstellen ↗</a></div>
+          </details>
+          <button type="button" class="link-button" id="disconnect" hidden>Verbindung trennen</button>
+          <p id="connectionInfo" aria-live="polite">Für den Actions-Abruf ist Schreibzugriff nötig. Mit eigenem Fork kann jede berechtigte Person ihren Workflow nutzen.</p>
         </div>
-        <div class="mini-panel privacy"><div class="shield">✓</div><h2>Zwei Exportwege</h2><p>Lokaler Import: Dateien bleiben in deinem Browser. GitHub-Abruf: Nur ausdrücklich freigegebene Chats verwenden; der Export ist ein öffentliches Repository-Artefakt (1 Tag).</p></div>
+        <div class="mini-panel privacy"><div class="shield">✓</div><h2>15 Anbieter · Beta</h2><p>ChatGPT, Claude, Gemini, Google AI Mode (experimentell), Grok, Perplexity, Copilot, DeepSeek, Qwen, Mistral, Kimi, Poe, Z.ai, Manus und Doubao. Bei Zugriffssperren oder fehlenden Nachrichten wird ein Fehler gemeldet.</p></div>
       </aside>
     </section>
-    <details class="settings">
-      <summary>Automatischer Link-Abruf ohne Drittanbieter</summary>
-      <div class="api-content"><p>Das Repository enthält zusätzlich einen lokal ausführbaren Browser-Abruf. Er startet Chromium, prüft den öffentlichen Chat und erstellt die Datei automatisch. Kein Hosting-Konto nötig.</p><pre>git clone https://github.com/repsivgame-ship-it/Chatexport.git
-cd Chatexport
-npm install
-npx playwright install chromium
-npm run export -- "https://chatgpt.com/share/DEIN-LINK" pdf</pre><p>Die PDF-Datei von der Webseite ist bildbasiert. Für auswählbaren Text kann die HTML-Datei im Browser als PDF gedruckt oder die lokale CLI genutzt werden.</p></div>
+    <details class="settings" id="localPanel">
+      <summary>Alternativ: Chattext oder JSON lokal konvertieren</summary>
+      <div class="api-content">
+        <label for="content">Chattext oder ChatExport-JSON</label>
+        <textarea id="content" class="local-text" rows="5" placeholder="Kopierten Chat hier einfügen …"></textarea>
+        <div class="action-row"><label class="secondary file-label">Datei importieren<input id="file" type="file" accept=".json,.txt,.md,text/plain,application/json" hidden></label><button type="button" class="link-button" id="clear">Leeren</button><button id="localExport" type="button" class="secondary">Lokale Datei herunterladen ↓</button></div>
+        <p id="importInfo" class="hint">Noch kein Chat importiert.</p>
+        <p>Export-Lesezeichen für Desktop-Browser: Auf öffentlichen Chatseiten ausführen, anschließend die JSON-Datei hier importieren.</p>
+        <a id="bookmark" class="bookmark" href="#">ChatExport-Lesezeichen</a>
+        <button type="button" class="link-button" id="copyBookmark">Lesezeichen-Code kopieren</button>
+      </div>
     </details>
   </main>
-  <footer>ChatExport · GitHub-only · Lokale Konvertierung</footer>
+  <footer>ChatExport · GitHub-only · Keine zusätzlichen Hosting-Dienste</footer>
 </body>
 </html>

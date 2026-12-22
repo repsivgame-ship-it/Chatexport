@@ -109,6 +109,44 @@ export const rules=[
     ]
   },
   {
+    "name": "Google AI Mode",
+    "hosts": [
+      "share.google",
+      "www.google.com",
+      "google.com",
+      "www.google.de",
+      "google.de"
+    ],
+    "path": "^(?:\\/aimode\\/[\\w-]+\\/?|\\/search)$",
+    "user": [
+      "[data-message-author-role=\"user\"]",
+      "[data-message-role=\"user\"]",
+      "[data-role=\"user\"]",
+      "[data-author=\"user\"]",
+      "[data-testid=\"user-message\"]",
+      "[data-testid=\"human-message\"]",
+      "[data-is-user-message=\"true\"]",
+      "[data-sender=\"user\"]",
+      ".user-message",
+      ".message-user"
+    ],
+    "assistant": [
+      "[data-message-author-role=\"assistant\"]",
+      "[data-message-role=\"assistant\"]",
+      "[data-role=\"assistant\"]",
+      "[data-role=\"bot\"]",
+      "[data-author=\"assistant\"]",
+      "[data-testid=\"assistant-message\"]",
+      "[data-testid=\"bot-message\"]",
+      "[data-is-assistant-message=\"true\"]",
+      "[data-sender=\"assistant\"]",
+      ".assistant-message",
+      ".message-assistant",
+      ".bot-message"
+    ],
+    "googleMode": true
+  },
+  {
     "name": "Grok",
     "hosts": [
       "grok.com",
@@ -504,13 +542,13 @@ export function identify(value){
   let u=new URL(value);
   if(u.hostname==='g.co'&&/^\/gemini\/share\/[\w-]+\/?$/.test(u.pathname))u=new URL('https://gemini.google.com'+u.pathname.replace('/gemini',''));
   if(u.protocol!=='https:'||u.port||u.password||u.username)throw Error('Nur HTTPS-Freigabelinks sind erlaubt.');
-  const rule=rules.find(p=>p.hosts.includes(u.hostname)&&new RegExp(p.path).test(u.pathname));
+  const rule=rules.find(p=>p.hosts.includes(u.hostname)&&new RegExp(p.path).test(u.pathname)&&(!p.googleMode||(u.hostname==='share.google'?u.pathname.startsWith('/aimode/'):u.pathname==='/search'&&u.searchParams.get('udm')==='50'&&!!u.searchParams.get('smstk')&&/^sh\/x\/aim\//.test(u.searchParams.get('source')||''))));
   if(!rule||/%(?:2f|5c|2e|00)/i.test(u.pathname))throw Error('Kein unterstützter öffentlicher Freigabelink.');
-  u.hash='';u.search='';return {url:u.href,rule};
+  u.hash='';if(!rule.googleMode||u.hostname==='share.google')u.search='';return {url:u.href,rule};
 }
 // Executed by the user on the already opened share page, not by a remote service.
 async function capture(rules){
-  const r=rules.find(p=>p.hosts.includes(location.hostname)&&location.protocol==='https:'&&new RegExp(p.path).test(location.pathname));
+  const r=rules.find(p=>p.hosts.includes(location.hostname)&&location.protocol==='https:'&&new RegExp(p.path).test(location.pathname)&&(!p.googleMode||(location.hostname==='share.google'?location.pathname.startsWith('/aimode/'):location.pathname==='/search'&&new URLSearchParams(location.search).get('udm')==='50'&&!!new URLSearchParams(location.search).get('smstk')&&/^sh\/x\/aim\//.test(new URLSearchParams(location.search).get('source')||''))));
   if(!r){alert('ChatExport: Öffne zuerst einen unterstützten öffentlichen Freigabelink.');return;}
   if(document.getElementById('chatexport-progress'))return;
   const overlay=document.createElement('div');overlay.id='chatexport-progress';overlay.style.cssText='position:fixed;z-index:2147483647;inset:auto 16px 16px auto;max-width:300px;padding:16px;border-radius:12px;color:#fff;background:#176e55;font:14px system-ui;box-shadow:0 4px 20px #0005';document.body.append(overlay);
@@ -521,6 +559,30 @@ async function capture(rules){
       for(const s of selectors){
         const matched=[...document.querySelectorAll(s)].filter(n=>n.getClientRects().length&&n.innerText.trim());
         if(matched.length){for(const node of matched.filter(n=>!matched.some(x=>x!==n&&x.contains(n))))nodes.push({role,node});break;}
+      }
+    }
+    // Experimental AI Mode fallback. Only accept pairs of separate visible prompt
+    // and answer blocks; do not dump unrelated search results as a conversation.
+    if(r.googleMode&&!nodes.length){
+      const root=document.querySelector('[data-async-type="folsrch"]');
+      if(root){
+        const prompt=/^(?:You (?:said|sent):|Du hast (?:gesagt|gesendet|geschrieben):)/i;
+        const candidates=[...root.querySelectorAll('h2,h3,[role="heading"],div')].filter(e=>e.getClientRects().length&&prompt.test(e.innerText.trim()));
+        const headers=candidates.filter(e=>!candidates.some(c=>c!==e&&e.contains(c)));
+        const pairs=[];
+        for(const header of headers){
+          let anchor=header,answer=null;
+          while(anchor&&anchor!==root){
+            const next=anchor.nextElementSibling;
+            if(next&&next.getClientRects().length&&next.innerText.trim()&&!headers.some(h=>next.contains(h))&&next.matches('div,section,article')&&next.querySelector('p,ul,ol,table,h2,h3')){
+              answer=next;break;
+            }
+            anchor=anchor.parentElement;
+          }
+          if(!answer||pairs.some(p=>p.node===answer||p.node.contains(answer)||answer.contains(p.node)))break;
+          pairs.push({role:'user',node:header},{role:'assistant',node:answer});
+        }
+        if(headers.length&&pairs.length===headers.length*2)nodes.push(...pairs);
       }
     }
     nodes.sort((a,b)=>a.node.compareDocumentPosition(b.node)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1);
@@ -543,7 +605,7 @@ async function capture(rules){
       last=signature;
       if(stable>=4){
         if([...seen].some(x=>!current.has(x)))throw Error('Nachrichten haben sich verändert oder sind verschwunden. Vollständigkeit nicht prüfbar.');
-        const u=new URL(location.href);u.search='';u.hash='';
+        const u=new URL(location.href);if(!r.googleMode||u.hostname==='share.google')u.search='';u.hash='';
         const data={schemaVersion:1,provider:r.name,title:document.title||r.name+'-Chat',source:u.href,exportedAt:new Date().toISOString(),verification:'stable-dom-heuristic',messages};
         const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob);
         const a=document.createElement('a');a.href=url;a.download='chatexport-import.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),20000);
